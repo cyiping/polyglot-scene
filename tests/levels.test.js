@@ -180,8 +180,12 @@ test('日語分級離線驗收', async (t) => {
     await open();
     const { lessons, counts } = await api(library);
     assert.deepEqual(counts, { N1: 3, N2: 1, N3: 2, N4: 1, N5: 1, 商業敬語: 1, total: 9 });
+    const old = lessons.find((item) => item.id === 'old');
+    assert.equal(Object.hasOwn(old, 'levelCode'), false);
+    assert.equal(old.levelView.code, 'N3');
     for (const rec of records) {
-      const group = lessons.filter((item) => item.levelCode === rec.levelCode);
+      const group = lessons.filter((item) => item.levelView.code === rec.levelCode);
+      assert.equal(group.length, counts[rec.levelCode]);
       await filter(rec.levelCode, group.length);
       await reopen(rec, group.findIndex((item) => item.id === rec.id));
     }
@@ -344,7 +348,10 @@ test('日語分級離線驗收', async (t) => {
     }`);
     try {
       const before = await begin('N1', 4);
-      await finish('已中斷', 0, 3);
+      await wait('!btnStartBatch.disabled && btnStopBatch.disabled');
+      assert.match(await run('batchProgressText.textContent'), /^已中斷.*已確認 0 \/ 3，待核對 1 則.*請先查教材庫.*文字失敗 0 則，媒體失敗 0 則$/);
+      assert.equal(await run('batchProgressBar.style.width'), '0%');
+      assert.equal(replies.length, 0);
       assert.match(await run('batchLog.textContent'), /回傳教材的程度或句數不符/);
       checkBatch(before, 'N1', 4, [3, null]);
       verifyNew('N1', 1, previous);

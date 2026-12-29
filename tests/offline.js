@@ -17,6 +17,23 @@ if (require.main === module && process.send) {
   assert.ok(path.basename(process.cwd()).startsWith(prefix));
   const port = Number(process.argv[2]);
   assert.ok(Number.isInteger(port) && port > 0);
+  // 故障注入只作用在這個子程序的測試索引，下一次寫入就解除。
+  const index = path.resolve('data/index.json');
+  const write = fs.writeFileSync;
+  let failIndex = false;
+  process.on('message', (message) => {
+    if (message === 'failIndexOnce') {
+      failIndex = true;
+      process.send('armed');
+    }
+  });
+  fs.writeFileSync = function (file, ...args) {
+    if (failIndex && file === index) {
+      failIndex = false;
+      throw new Error('模擬索引寫入失敗');
+    }
+    return write.call(this, file, ...args);
+  };
   const localFetch = global.fetch;
   global.fetch = (target, init) => {
     const url = new URL(target);
@@ -57,6 +74,8 @@ async function sandbox(t) {
     SystemRoot: process.env.SystemRoot, WINDIR: process.env.WINDIR,
     TEMP: dir, TMP: dir, TMPDIR: dir, HOME: dir, USERPROFILE: dir,
     APPDATA: dir, LOCALAPPDATA: dir, XDG_CONFIG_HOME: dir, XDG_CACHE_HOME: dir,
+    // Windows 下載快取會展開 %SystemDrive%\ProgramData，確保也落在隔離目錄。
+    SystemDrive: dir, ProgramData: path.join(dir, 'ProgramData'),
   };
   let app, browser, ws;
   const calls = [];
@@ -92,7 +111,8 @@ async function sandbox(t) {
     assert.equal(path.dirname(resolved), fs.realpathSync(root));
     assert.equal(path.basename(resolved), path.basename(dir));
     assert.ok(path.basename(resolved).startsWith(prefix));
-    fs.rmSync(resolved, { recursive: true, maxRetries: 15, retryDelay: 200 });
+    // 等候瀏覽器子程序放開 Windows 快取檔，最終若仍無法清理就讓測試失敗。
+    await fs.promises.rm(resolved, { recursive: true, maxRetries: 10, retryDelay: 200 });
     assert.deepEqual(unexpected, []);
     assert.equal(replies.length, 0, '假上游仍有未取用回應');
   });
@@ -128,6 +148,7 @@ async function sandbox(t) {
     const profile = path.join(dir, 'profile');
     browser = spawn(exe, [
       '--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-extensions',
+      '--enable-automation', '--mute-audio', '--disable-audio-output',
       '--disable-background-networking', '--disable-sync', '--disable-component-update', '--disable-default-apps',
       '--disable-quic', '--disable-breakpad', '--disable-crash-reporter', '--remote-debugging-port=0',
       '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
@@ -164,7 +185,11 @@ async function sandbox(t) {
         ws.send(JSON.stringify({ id, method, params, sessionId }));
       });
     }
-    console.log('隔離瀏覽器', (await send('Browser.getVersion')).product);
+    const flags = (await send('Browser.getBrowserCommandLine')).arguments;
+    for (const flag of ['--mute-audio', '--disable-audio-output', `--user-data-dir=${profile}`]) {
+      assert.ok(flags.includes(flag), flag);
+    }
+    console.log('隔離瀏覽器', (await send('Browser.getVersion')).product, flags.filter((arg) => arg.includes('audio') || arg.startsWith('--user-data-dir=')));
     await send('Browser.setDownloadBehavior', { behavior: 'allowAndName', downloadPath: downloads });
     const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
     ({ sessionId } = await send('Target.attachToTarget', { targetId, flatten: true }));
@@ -199,7 +224,13 @@ async function sandbox(t) {
     return result;
   }
   await restart();
-  return { dir, calls, replies, restart, chrome, api };
+  async function failIndexOnce() {
+    const ack = once(app, 'message', { signal: AbortSignal.timeout(5000) });
+    app.send('failIndexOnce');
+    const [message] = await ack;
+    assert.equal(message, 'armed');
+  }
+  return { dir, calls, replies, restart, chrome, api, failIndexOnce };
 }
 
 module.exports = { sandbox, until };

@@ -668,7 +668,7 @@
       <div class="card-header">
         <div>
           <h2 class="card-title">📦 批次建庫（N5 / N4 / N3 各 100 則，另可選 N2、N1）</h2>
-          <div class="card-subtitle">每次只建立所選程度，沿用「情境生成」的句數。以文字教材成功存檔數為準，部分失敗會再規劃缺額，可能增加費用。整輪失敗即停止。</div>
+          <div class="card-subtitle">每次只建立所選程度，沿用「情境生成」的句數。確定未存檔才補量，可能增加費用。整輪失敗或存檔結果待核對時即停止。</div>
         </div>
       </div>
 
@@ -721,6 +721,7 @@
         <button id="btnStartBatch">🚀 開始批次建庫</button>
         <button id="btnStopBatch" class="danger" disabled>⏹ 停止（等待目前請求結束）</button>
         <span id="batchProgressText" style="font-size:calc(14px * var(--scale)); color:#93c5fd; font-weight:600;">尚未開始</span>
+        <span id="batchAudioText"></span>
       </div>
 
       <div class="progress-bar-bg" style="margin-bottom:14px;">
@@ -1095,7 +1096,7 @@
       }
 
       jpTitleJa.textContent = lesson.title_ja || '日文情境對話';
-      jpTitleZh.textContent = `${record.levelCode || ''} ｜ ${lesson.title_zh || ''}`;
+      jpTitleZh.textContent = `${record.levelView?.label || record.levelCode || ''} ｜ ${lesson.title_zh || ''}`;
       jpSettingZh.textContent = lesson.setting_zh || '';
       jpImagePrompt.value = lesson.image_prompt || '';
       btnFavCurrent.textContent = record.favorite ? '★ 已收藏' : '☆ 收藏';
@@ -1213,17 +1214,21 @@
       const level = select.value;
       const levelCode = level.split('（')[0];
       const turns = Number(jpTurns.value);
-      if (jpLevels.get(levelCode) !== level || (select === batchLevel && levelCode === '商業敬語')) {
-        throw new Error('請選擇有效的日語程度。');
+      if (!level || jpLevels.get(levelCode) !== level || (select === batchLevel && levelCode === '商業敬語')) {
+        throw new Error('請選擇有效的日語程度。若舊課程度未確認，請重新選擇後再生成。');
       }
       if (![4, 6, 8].includes(turns)) throw new Error('請選擇 4、6 或 8 句。');
       return { level, levelCode, turns };
     }
 
     function checkLessonRecord(record, settings) {
+      const lines = record?.lesson?.dialogue;
       if (!record?.id || record.levelCode !== settings.levelCode || record.level !== settings.level ||
-          record.turns !== settings.turns || record.lesson?.dialogue?.length !== settings.turns) {
+          record.turns !== settings.turns || !Array.isArray(lines) || lines.length !== settings.turns) {
         throw new Error('回傳教材的程度或句數不符，請檢查教材庫。');
+      }
+      if (!lines.every((line) => typeof line?.ja === 'string' && line.ja.trim())) {
+        throw new Error('回傳教材缺少日文原句，請檢查教材庫。');
       }
     }
 
@@ -1372,7 +1377,8 @@
       try {
         const res = await fetch('/api/lessons');
         const data = await res.json();
-        cachedLibrary = data.lessons || [];
+        if (!res.ok || !Array.isArray(data.lessons)) return;
+        cachedLibrary = data.lessons;
         navLibCount.textContent = data.counts?.total ?? cachedLibrary.length;
         updateProgressBars(data.counts || {});
       } catch {}
@@ -1398,7 +1404,7 @@
       const favOnly = libFavOnly.checked;
 
       const filtered = cachedLibrary.filter((item) => {
-        if (lv !== 'ALL' && item.levelCode !== lv) return false;
+        if (lv !== 'ALL' && item.levelView.code !== lv) return false;
         if (favOnly && !item.favorite) return false;
         if (kw) {
           const hay = `${item.title_ja} ${item.title_zh} ${item.scenario} ${item.id}`.toLowerCase();
@@ -1436,7 +1442,7 @@
         meta.className = 'lib-meta';
         const pill = document.createElement('span');
         pill.className = 'level-pill';
-        pill.textContent = item.levelCode || '';
+        pill.textContent = item.levelView.label;
         const date = document.createElement('span');
         date.textContent = (item.createdAt || '').slice(0, 10);
         meta.append(pill, date);
@@ -1497,10 +1503,14 @@
       const rec = await res.json();
       renderRecord(rec);
       jpScenario.value = rec.scenario || '';
-      if (jpLevels.has(rec.levelCode)) jpLevel.value = jpLevels.get(rec.levelCode);
+      jpLevel.value = jpLevels.get(rec.levelView.code) || '';
       const turns = Number(rec.turns || rec.lesson?.dialogue?.length);
       if ([4, 6, 8].includes(turns)) jpTurns.value = String(turns);
-      setJpBanner('info', `📂 已載入已存檔教材：${rec.id}`);
+      if (jpLevel.value) {
+        setJpBanner('info', `📂 已載入已存檔教材：${rec.id}`);
+      } else {
+        setJpBanner('error', '這份教材的程度未確認。請重新選擇日語程度後再生成，原教材不會變更。');
+      }
       switchTab('jp');
     }
 
@@ -1517,6 +1527,7 @@
     const btnStartBatch = document.getElementById('btnStartBatch');
     const btnStopBatch = document.getElementById('btnStopBatch');
     const batchProgressText = document.getElementById('batchProgressText');
+    const batchAudioText = document.getElementById('batchAudioText');
     const batchProgressBar = document.getElementById('batchProgressBar');
     const batchLog = document.getElementById('batchLog');
 
@@ -1579,10 +1590,12 @@
               }),
             });
             if (!res.ok) throw new Error(`第 ${lineIndex + 1} 句 HTTP ${res.status}`);
+            options.audioSuccess++;
           }
           logBatch('   ✅ 語音快取完成');
         } catch (err) {
           failed = true;
+          options.audioFailed++;
           logBatch(`   ⚠️ 語音快取失敗（已保留文字教材）：${err.message}`);
         }
       }
@@ -1592,6 +1605,7 @@
     btnStartBatch.addEventListener('click', async () => {
       if (batchRunning) return;
       batchLog.textContent = '';
+      batchAudioText.textContent = '';
       batchProgressBar.style.width = '0%';
       const totalTarget = Number(batchCount.value);
       let settings;
@@ -1610,6 +1624,7 @@
       const style = batchStyle.value;
       const media = {
         image: batchGenImage.checked, audio: batchGenAudio.checked,
+        audioSuccess: 0, audioFailed: 0,
         imageModel: jpImageModel.value, size: jpImageSize.value, quality: batchQuality.value,
         maleVoice: jpMaleVoice.value, femaleVoice: jpFemaleVoice.value,
       };
@@ -1622,9 +1637,13 @@
       let completed = 0;
       let failed = 0;
       let mediaFailed = 0;
+      let pending = false;
+      const seenIds = new Set(cachedLibrary.map((item) => item.id));
       function showProgress(status) {
         batchProgressBar.style.width = `${Math.round((completed / totalTarget) * 100)}%`;
-        batchProgressText.textContent = `${status}（${levelCode}）已存檔 ${completed} / ${totalTarget}，文字失敗 ${failed} 則，媒體失敗 ${mediaFailed} 則`;
+        const saved = pending ? `已確認 ${completed} / ${totalTarget}，待核對 1 則，請先查教材庫` : `已存檔 ${completed} / ${totalTarget}`;
+        batchProgressText.textContent = `${status}（${levelCode}）${saved}，文字失敗 ${failed} 則，媒體失敗 ${mediaFailed} 則`;
+        if (media.audio) batchAudioText.textContent = `配音成功 ${media.audioSuccess} 句，失敗 ${media.audioFailed} 句`;
       }
 
       showProgress('進行中');
@@ -1648,6 +1667,7 @@
           for (const topic of tData.topics) {
             if (batchStopRequested || completed >= totalTarget) break;
             logBatch(`--- 第 ${completed + failed + 1} 次嘗試，生成對話：${topic}`);
+            pending = true;
             const lRes = await fetch('/api/jp-lesson', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -1655,6 +1675,10 @@
             });
             const lData = await lRes.json();
             if (!lRes.ok) {
+              if (lRes.headers.get('X-Lesson-Write') !== 'not-started') {
+                throw new Error(lData.error || `HTTP ${lRes.status}`);
+              }
+              pending = false;
               failed++;
               showProgress('進行中');
               logBatch(`   ❌ 文字教材失敗：${lData.error || lRes.status}`);
@@ -1664,6 +1688,9 @@
             // 斷線或成功回應異常時無法判定是否已存檔，交由外層中斷，避免重複生成。
             const rec = lData.record;
             checkLessonRecord(rec, settings);
+            if (seenIds.has(rec.id)) throw new Error(`回傳的教材編號 ${rec.id} 已存在。`);
+            seenIds.add(rec.id);
+            pending = false;
             completed++;
             logBatch(`   ✅ 對話已存檔：${rec.id}（${rec.lesson.title_zh || ''}）`);
             if (await generateBatchMedia(rec, media)) mediaFailed++;
@@ -1682,6 +1709,10 @@
       } catch (err) {
         showProgress('已中斷');
         logBatch(`❌ 批次任務中斷：${err.message}`);
+        if (pending) {
+          logBatch('⚠️ 最後一則可能已存檔，已停止補量。請先查教材庫再決定是否開始新批次。');
+          await loadLibrary();
+        }
       } finally {
         batchRunning = false;
         controls.forEach((el) => { el.disabled = false; });

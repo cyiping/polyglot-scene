@@ -131,16 +131,33 @@ function lessonSettings(input, batch = false) {
   return { level: spec.label, levelCode: spec.code, focus: spec.focus, turns: Number(turns) };
 }
 
-// 舊教材可能只有程度文字。僅在讀取時補足代碼，勿將寬鬆比對用在新請求。
-function normalizeLevelCode(level = '') {
-  const m = String(level).match(/N[1-5](?!\d)/i);
-  if (m) return m[0].toUpperCase();
-  if (/商業|敬語|職場/.test(level)) return '商業敬語';
-  return level || 'N4';
+// 舊檔的兩個原始欄位各自保留。寬鬆辨識只供顯示、篩選及規劃，不參與寫回。
+function storedLevel(value) {
+  if (typeof value !== 'string') return null;
+  const name = value.trim().toUpperCase();
+  if (name === '職場敬語') return '商業敬語';
+  const known = findLevel(name);
+  if (known) return known.code;
+  const legacy = /^(N[1-5])\s*(?:（[^（）]+）|\([^()]+\))$/.exec(name);
+  if (!legacy || /N\d|商業敬語|職場敬語/.test(name.slice(2))) return null;
+  return legacy[1];
 }
 
-function withLevelCode(record) {
-  return record.levelCode ? record : { ...record, levelCode: normalizeLevelCode(record.level) };
+function levelView(record) {
+  const raw = [record.level, record.levelCode].filter((value) => value != null && (typeof value !== 'string' || value.trim()));
+  const codes = raw.map(storedLevel);
+  const code = codes[0] && codes.every((c) => c === codes[0]) ? codes[0] : null;
+  return { code, label: code || (raw.length ? `未確認（${raw.join(' / ')}）` : '未確認') };
+}
+
+function forDisplay(record) {
+  return { ...record, levelView: levelView(record) };
+}
+
+// 只有伺服器確定尚未開始寫檔的拒絕才附此標記。單看 HTTP 狀態無法判斷。
+function rejectBeforeSave(res, status, error) {
+  res.setHeader('X-Lesson-Write', 'not-started');
+  return sendJson(res, status, { error });
 }
 
 function validLesson(lesson, turns) {
@@ -170,8 +187,8 @@ function writeIndex(list) {
 
 function buildLessonMarkdown(record) {
   const l = record.lesson || {};
-  const level = typeof record.level === 'string' && record.level.startsWith(record.levelCode)
-    ? record.level : [record.levelCode, record.level].filter(Boolean).join(' ');
+  const view = levelView(record);
+  const level = view.code ? record.level?.trim() || record.levelCode : view.label;
   const lines = [
     `# ${l.title_ja || ''}（${l.title_zh || ''}）`,
     '',
@@ -210,6 +227,9 @@ function saveLessonRecord(record) {
   fs.writeFileSync(path.join(dir, 'lesson.md'), buildLessonMarkdown(record), 'utf8');
 
   const list = readIndex();
+  const idx = list.findIndex((item) => item.id === record.id);
+  // 收藏或更新媒體時，既有索引也保留自己的程度欄位，包括缺漏與空值。
+  const source = idx >= 0 ? list[idx] : record;
   const cover = record.coverImage || (record.images && record.images[0]?.url) || null;
   const entry = {
     id: record.id,
@@ -217,8 +237,8 @@ function saveLessonRecord(record) {
     title_ja: record.lesson?.title_ja || '',
     title_zh: record.lesson?.title_zh || '',
     scenario: record.scenario || '',
-    level: record.level || '',
-    levelCode: record.levelCode || normalizeLevelCode(record.level),
+    level: source.level,
+    levelCode: source.levelCode,
     style: record.style || 'photorealistic',
     coverImage: cover,
     imageCount: (record.images || []).length,
@@ -227,7 +247,6 @@ function saveLessonRecord(record) {
     totalTokens: record.usage?.total_tokens || 0,
   };
 
-  const idx = list.findIndex((item) => item.id === record.id);
   if (idx >= 0) {
     list[idx] = entry;
   } else {
@@ -243,7 +262,7 @@ function loadLessonRecord(id) {
   const file = path.join(LESSONS_DIR, safe, 'lesson.json');
   if (!fs.existsSync(file)) return null;
   try {
-    return withLevelCode(JSON.parse(fs.readFileSync(file, 'utf8')));
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
   } catch {
     return null;
   }
@@ -383,10 +402,10 @@ const server = http.createServer(async (req, res) => {
 
     // 4. 歷史教材庫列表與各程度已存檔數
     if (pathname === '/api/lessons' && req.method === 'GET') {
-      const list = readIndex().map(withLevelCode);
+      const list = readIndex().map(forDisplay);
       const counts = { N5: 0, N4: 0, N3: 0, N2: 0, N1: 0, 商業敬語: 0, total: list.length };
       for (const item of list) {
-        if (item.levelCode !== 'total' && Object.hasOwn(counts, item.levelCode)) counts[item.levelCode]++;
+        if (item.levelView.code) counts[item.levelView.code]++;
       }
       return sendJson(res, 200, { lessons: list, counts });
     }
@@ -396,7 +415,7 @@ const server = http.createServer(async (req, res) => {
     if (lessonMatch && req.method === 'GET') {
       const record = loadLessonRecord(lessonMatch[1]);
       if (!record) return sendJson(res, 404, { error: '找不到此教材' });
-      return sendJson(res, 200, record);
+      return sendJson(res, 200, forDisplay(record));
     }
 
     // 6. 更新單筆教材（收藏、更換封面圖、更新角色性別、更新 Prompt 等）
@@ -452,12 +471,12 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/jp-lesson' && req.method === 'POST') {
       const apiKey = getApiKey();
       if (!apiKey) {
-        return sendJson(res, 400, { error: '尚未設定有效的 OPENAI_API_KEY。' });
+        return rejectBeforeSave(res, 400, '尚未設定有效的 OPENAI_API_KEY。');
       }
 
       const input = JSON.parse(await readRequestBody(req) || '{}');
       const settings = lessonSettings(input);
-      if (!settings) return sendJson(res, 400, { error: '請選擇 N5～N1 或商業敬語，以及 4、6 或 8 句。' });
+      if (!settings) return rejectBeforeSave(res, 400, '請選擇 N5～N1 或商業敬語，以及 4、6 或 8 句。');
       const { level, levelCode, focus, turns } = settings;
       const {
         scenario = '在東京拉麵店點餐並指定麵條硬度',
@@ -533,9 +552,7 @@ ${levelCode === 'N1' ? '繁中翻譯須保留假設、讓步和省略，不將�
 
       const data = await upstream.json().catch(() => ({}));
       if (!upstream.ok) {
-        return sendJson(res, upstream.status, {
-          error: data?.error?.message || `OpenAI API 錯誤 (${upstream.status})`,
-        });
+        return rejectBeforeSave(res, upstream.status, data?.error?.message || `OpenAI API 錯誤 (${upstream.status})`);
       }
 
       const content = data.choices?.[0]?.message?.content || '{}';
@@ -543,11 +560,11 @@ ${levelCode === 'N1' ? '繁中翻譯須保留假設、讓步和省略，不將�
       try {
         lesson = JSON.parse(content);
       } catch {
-        return sendJson(res, 500, { error: '模型回傳的 JSON 格式解析失敗，請再試一次。' });
+        return rejectBeforeSave(res, 500, '模型回傳的 JSON 格式解析失敗，請再試一次。');
       }
 
       if (!validLesson(lesson, turns) || hasLevelConflict(lesson, levelCode)) {
-        return sendJson(res, 502, { error: '教材程度、句數或必要欄位不符，未存檔。' });
+        return rejectBeforeSave(res, 502, '教材程度、句數或必要欄位不符，未存檔。');
       }
       // 確保每句都有合法的 gender
       lesson.dialogue = lesson.dialogue.map((line, i) => ({
@@ -572,7 +589,12 @@ ${levelCode === 'N1' ? '繁中翻譯須保留假設、讓步和省略，不將�
       };
 
       if (save) {
-        saveLessonRecord(record);
+        try {
+          saveLessonRecord(record);
+        } catch (err) {
+          console.error('[Save Lesson]', record.id, err);
+          return sendJson(res, 500, { error: `教材 ${record.id} 的存檔結果待核對。請先查教材庫，若清單沒有這筆，請檢查 data/lessons/${record.id}。` });
+        }
       }
 
       return sendJson(res, 200, {
@@ -599,8 +621,8 @@ ${levelCode === 'N1' ? '繁中翻譯須保留假設、讓步和省略，不將�
       if (!['number', 'string'].includes(typeof count) || !Number.isInteger(safeCount) || safeCount < 1 || safeCount > 50) {
         return sendJson(res, 400, { error: '每次規劃請指定 1 到 50 個主題。' });
       }
-      const existing = readIndex().map(withLevelCode)
-        .filter((item) => item.levelCode === levelCode)
+      const existing = readIndex()
+        .filter((item) => levelView(item).code === levelCode)
         .map((item) => item.title_zh || item.scenario)
         .filter(Boolean);
 
