@@ -1,0 +1,205 @@
+// Node 22.4+ 的內建 WebSocket 與本機 Chromium。測試不讀專案環境檔或資料。
+const fs = require('node:fs');
+const path = require('node:path');
+const http = require('node:http');
+const { once } = require('node:events');
+const { spawn, fork } = require('node:child_process');
+const { setTimeout: delay } = require('node:timers/promises');
+const assert = require('node:assert/strict');
+
+const root = path.resolve(__dirname, '..');
+const host = '127.0.0.1';
+const prefix = '.pm42-test-';
+
+if (require.main === module && process.send) {
+  // 只對隔離副本攔截 fetch。未列出的目的地或重新導向一律拒絕。
+  assert.equal(path.dirname(process.cwd()), root);
+  assert.ok(path.basename(process.cwd()).startsWith(prefix));
+  const port = Number(process.argv[2]);
+  assert.ok(Number.isInteger(port) && port > 0);
+  const localFetch = global.fetch;
+  global.fetch = (target, init) => {
+    const url = new URL(target);
+    assert.equal(url.origin, 'https://api.openai.com');
+    assert.ok(['/v1/chat/completions', '/v1/images/generations', '/v1/audio/speech'].includes(url.pathname));
+    return localFetch(`http://${host}:${port}${url.pathname}`, { ...init, redirect: 'error' });
+  };
+  const listen = http.Server.prototype.listen;
+  http.Server.prototype.listen = function (requested, address, callback) {
+    assert.equal(requested, 0);
+    assert.equal(address, host);
+    this.once('listening', () => process.send(this.address().port));
+    return listen.call(this, requested, address, callback);
+  };
+  require(path.resolve('server.js'));
+}
+
+async function until(probe, message) {
+  const end = Date.now() + 15000;
+  do {
+    if (await probe()) return;
+    await delay(30);
+  } while (Date.now() < end);
+  throw new Error(`逾時：${message}`);
+}
+
+async function stop(child) {
+  if (!child || child.exitCode !== null || child.signalCode !== null) return;
+  const done = once(child, 'exit', { signal: AbortSignal.timeout(10000) });
+  child.kill();
+  await done;
+}
+
+async function sandbox(t) {
+  const dir = fs.mkdtempSync(path.join(root, prefix));
+  const downloads = path.join(dir, 'downloads');
+  const env = {
+    SystemRoot: process.env.SystemRoot, WINDIR: process.env.WINDIR,
+    TEMP: dir, TMP: dir, TMPDIR: dir, HOME: dir, USERPROFILE: dir,
+    APPDATA: dir, LOCALAPPDATA: dir, XDG_CONFIG_HOME: dir, XDG_CACHE_HOME: dir,
+  };
+  let app, browser, ws;
+  const calls = [];
+  const replies = [];
+  const unexpected = [];
+  const fake = http.createServer(async (req, res) => {
+    if (req.method !== 'POST' || !req.url.startsWith('/v1/')) return res.writeHead(403).end();
+    let raw = '';
+    req.setEncoding('utf8');
+    for await (const chunk of req) raw += chunk;
+    calls.push({ url: req.url, body: JSON.parse(raw) });
+    const next = replies.shift();
+    if (!next || req.headers.authorization !== 'Bearer offline') {
+      unexpected.push(req.url);
+      return res.writeHead(500).end('{}');
+    }
+    if (next.gate) await next.gate;
+    if (next.error) return res.writeHead(503).end('{"error":{"message":"離線失敗"}}');
+    if (req.url === '/v1/audio/speech') return res.end('offline-audio');
+    if (req.url === '/v1/images/generations') return res.end('{"data":[{"b64_json":"dGVzdA=="}]}');
+    res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(next.value) } }] }));
+  });
+  t.after(async () => {
+    if (ws?.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ id: 0, method: 'Browser.close' }));
+      await Promise.race([once(browser, 'exit'), delay(1500)]);
+    }
+    await stop(browser);
+    await stop(app);
+    fake.closeAllConnections();
+    fake.close();
+    const resolved = fs.realpathSync(dir);
+    assert.equal(path.dirname(resolved), fs.realpathSync(root));
+    assert.equal(path.basename(resolved), path.basename(dir));
+    assert.ok(path.basename(resolved).startsWith(prefix));
+    fs.rmSync(resolved, { recursive: true, maxRetries: 15, retryDelay: 200 });
+    assert.deepEqual(unexpected, []);
+    assert.equal(replies.length, 0, '假上游仍有未取用回應');
+  });
+
+  fs.mkdirSync(downloads);
+  fs.mkdirSync(path.join(dir, 'public'));
+  for (const file of ['server.js', 'public/index.html']) {
+    fs.copyFileSync(path.join(root, file), path.join(dir, file));
+  }
+  fake.listen(0, host);
+  await once(fake, 'listening');
+  const port = fake.address().port;
+  let base;
+  async function restart() {
+    await stop(app);
+    app = fork(__filename, [String(port)], {
+      cwd: dir, env: { ...env, OPENAI_API_KEY: 'offline', PORT: '0' }, windowsHide: true, execArgv: [],
+      stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
+    });
+    const [bound] = await once(app, 'message', { signal: AbortSignal.timeout(10000) });
+    base = `http://${host}:${bound}`;
+    console.log(`隔離服務 ${base}，假上游 http://${host}:${port}`);
+  }
+
+  async function chrome() {
+    const exe = [
+      process.env.CHROME_PATH,
+      'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+      'C:/Program Files/Google/Chrome/Application/chrome.exe',
+      '/usr/bin/chromium', '/usr/bin/google-chrome',
+    ].find((p) => p && fs.existsSync(p));
+    assert.ok(exe, '請以 CHROME_PATH 指定已安裝的 Chromium');
+    const profile = path.join(dir, 'profile');
+    browser = spawn(exe, [
+      '--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-extensions',
+      '--disable-background-networking', '--disable-sync', '--disable-component-update', '--disable-default-apps',
+      '--disable-quic', '--disable-breakpad', '--disable-crash-reporter', '--remote-debugging-port=0',
+      '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
+      `--proxy-server=http://${host}:${port}`, '--proxy-bypass-list=127.0.0.1',
+      `--user-data-dir=${profile}`, `--disk-cache-dir=${path.join(dir, 'cache')}`, 'about:blank',
+    ], { cwd: dir, windowsHide: true, env, stdio: 'ignore' });
+    const active = path.join(profile, 'DevToolsActivePort');
+    await until(() => {
+      assert.equal(browser.exitCode, null, `瀏覽器提前結束 ${browser.exitCode}`);
+      return fs.existsSync(active) && fs.readFileSync(active, 'utf8').includes('/devtools/browser/');
+    }, '隔離瀏覽器');
+    const [debug, endpoint] = fs.readFileSync(active, 'utf8').split(/\r?\n/);
+    ws = new WebSocket(`ws://${host}:${debug}${endpoint}`);
+    await once(ws, 'open');
+    let id = 0;
+    let sessionId;
+    const pending = new Map();
+    ws.onmessage = ({ data }) => {
+      const msg = JSON.parse(data);
+      const callback = pending.get(msg.id);
+      if (callback) {
+        pending.delete(msg.id);
+        callback(msg);
+      }
+    };
+    function send(method, params = {}) {
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error(method)), 15000);
+        pending.set(++id, ({ result, error }) => {
+          clearTimeout(timer);
+          if (error || result.exceptionDetails) reject(new Error(JSON.stringify(error || result.exceptionDetails)));
+          else resolve(result);
+        });
+        ws.send(JSON.stringify({ id, method, params, sessionId }));
+      });
+    }
+    console.log('隔離瀏覽器', (await send('Browser.getVersion')).product);
+    await send('Browser.setDownloadBehavior', { behavior: 'allowAndName', downloadPath: downloads });
+    const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
+    ({ sessionId } = await send('Target.attachToTarget', { targetId, flatten: true }));
+    await send('Page.enable');
+    const run = async (expression) => (await send('Runtime.evaluate', {
+      expression, returnByValue: true, awaitPromise: true, userGesture: true,
+    })).result.value;
+    const wait = (expr) => until(() => run(expr), expr);
+    async function open() {
+      await send('Page.navigate', { url: 'about:blank' });
+      await wait('location.href === "about:blank"');
+      await send('Page.navigate', { url: base + '/' });
+      await wait('document.readyState === "complete" && document.getElementById("keyBadge")?.classList.contains("ok")');
+    }
+    async function download() {
+      const seen = fs.readdirSync(downloads);
+      await run('btnDownloadMd.click()');
+      const file = () => fs.readdirSync(downloads).find((name) => !seen.includes(name) && !name.endsWith('.crdownload'));
+      await until(file, '下載 Markdown');
+      return fs.readFileSync(path.join(downloads, file()), 'utf8');
+    }
+    await open();
+    return { run, wait, open, download };
+  }
+
+  async function api(route, body, status = 200, method = body ? 'POST' : 'GET') {
+    const res = await fetch(base + route, {
+      method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), redirect: 'error',
+    });
+    const result = await res.json();
+    assert.equal(res.status, status, route + ' ' + JSON.stringify(result.error));
+    return result;
+  }
+  await restart();
+  return { dir, calls, replies, restart, chrome, api };
+}
+
+module.exports = { sandbox, until };

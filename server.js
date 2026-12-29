@@ -84,11 +84,73 @@ function sanitizeId(id) {
   return id;
 }
 
+// 規劃與教材共用同一份難度要求。商業敬語是獨立的語域，不納入分級批次。
+const JP_LEVELS = [
+  {
+    code: 'N5', label: 'N5（入門基礎）',
+    focus: '用熟悉的生活名詞、數字與短句完成一項具體需求。以基本助詞、肯否定與簡單問答為主。',
+  },
+  {
+    code: 'N4', label: 'N4（初級生活）',
+    focus: '用日常動詞和常見搭配交代先後、原因或請求。以簡單接續表達兩件事的關係。',
+  },
+  {
+    code: 'N3', label: 'N3（中級自然）',
+    focus: '遇到日常變化時，說明理由並提出替代方案。用自然口語搭配、條件與轉折銜接前後文。',
+  },
+  {
+    code: 'N2', label: 'N2（進階道地）',
+    focus: '安排有條件限制的選擇或協調。用道地搭配與比較、假設或讓步明說取捨和理由，讓聽者能直接確認立場。',
+  },
+  {
+    code: 'N1', label: 'N1（高階語用）',
+    focus: '從角色關係和彼此的顧慮設計言外之意或論述轉折。用自然搭配與語氣變化，適度運用讓步、保留、反問或省略。即使遮住最後一句，也能憑前文線索推知隱含立場或轉折方向。避免堆砌難字、冷僻句型或敬語。',
+  },
+  {
+    code: '商業敬語', label: '商業敬語（職場）',
+    focus: '安排有明確內外關係與職務分工的職場溝通。依動作主體與對象選用尊敬語、謙讓語和丁寧語，解釋禮貌程度與角色關係。',
+  },
+];
+
+function findLevel(value) {
+  if (typeof value !== 'string') return undefined;
+  const name = value.trim().toUpperCase();
+  return JP_LEVELS.find(({ code, label }) => name === code || name === label);
+}
+
+function hasLevelConflict(data, code) {
+  return ['level', 'levelCode'].some((key) => data[key] !== undefined && findLevel(data[key])?.code !== code);
+}
+
+function lessonSettings(input, batch = false) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
+  const { levelCode = batch ? 'N5' : 'N4', level = levelCode, turns = 6 } = input;
+  const spec = findLevel(level);
+  if (!spec || hasLevelConflict(input, spec.code) || (batch && spec.code === '商業敬語')) return null;
+  if (![4, 6, 8, '4', '6', '8'].includes(turns)) return null;
+  return { level: spec.label, levelCode: spec.code, focus: spec.focus, turns: Number(turns) };
+}
+
+// 舊教材可能只有程度文字。僅在讀取時補足代碼，勿將寬鬆比對用在新請求。
 function normalizeLevelCode(level = '') {
-  const m = String(level).match(/N[1-5]/i);
+  const m = String(level).match(/N[1-5](?!\d)/i);
   if (m) return m[0].toUpperCase();
   if (/商業|敬語|職場/.test(level)) return '商業敬語';
   return level || 'N4';
+}
+
+function withLevelCode(record) {
+  return record.levelCode ? record : { ...record, levelCode: normalizeLevelCode(record.level) };
+}
+
+function validLesson(lesson, turns) {
+  const text = (value) => typeof value === 'string' && value.trim().length > 0;
+  const hasFields = (fields) => (item) => fields.every((field) => text(item?.[field]));
+  return Array.isArray(lesson?.dialogue) && lesson.dialogue.length === turns &&
+    lesson.dialogue.every(hasFields(['speaker', 'ja', 'reading', 'romaji', 'zh'])) &&
+    Array.isArray(lesson.vocab) && lesson.vocab.length > 0 &&
+    lesson.vocab.every(hasFields(['word', 'reading', 'meaning_zh'])) &&
+    Array.isArray(lesson.grammar_tips) && lesson.grammar_tips.length > 0 && lesson.grammar_tips.every(text);
 }
 
 function readIndex() {
@@ -108,11 +170,13 @@ function writeIndex(list) {
 
 function buildLessonMarkdown(record) {
   const l = record.lesson || {};
+  const level = typeof record.level === 'string' && record.level.startsWith(record.levelCode)
+    ? record.level : [record.levelCode, record.level].filter(Boolean).join(' ');
   const lines = [
     `# ${l.title_ja || ''}（${l.title_zh || ''}）`,
     '',
     `- 編號：${record.id}`,
-    `- 程度：${record.levelCode}（${record.level}）`,
+    `- 程度：${level}`,
     `- 建立時間：${record.createdAt}`,
     `- 情境：${record.scenario || ''}`,
     '',
@@ -179,7 +243,7 @@ function loadLessonRecord(id) {
   const file = path.join(LESSONS_DIR, safe, 'lesson.json');
   if (!fs.existsSync(file)) return null;
   try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
+    return withLevelCode(JSON.parse(fs.readFileSync(file, 'utf8')));
   } catch {
     return null;
   }
@@ -317,13 +381,12 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    // 4. 歷史教材庫列表 + N5/N4/N3 進度統計
+    // 4. 歷史教材庫列表與各程度已存檔數
     if (pathname === '/api/lessons' && req.method === 'GET') {
-      const list = readIndex();
+      const list = readIndex().map(withLevelCode);
       const counts = { N5: 0, N4: 0, N3: 0, N2: 0, N1: 0, 商業敬語: 0, total: list.length };
       for (const item of list) {
-        const code = item.levelCode || normalizeLevelCode(item.level);
-        if (counts[code] !== undefined) counts[code]++;
+        if (item.levelCode !== 'total' && Object.hasOwn(counts, item.levelCode)) counts[item.levelCode]++;
       }
       return sendJson(res, 200, { lessons: list, counts });
     }
@@ -392,20 +455,26 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 400, { error: '尚未設定有效的 OPENAI_API_KEY。' });
       }
 
-      const raw = await readRequestBody(req);
+      const input = JSON.parse(await readRequestBody(req) || '{}');
+      const settings = lessonSettings(input);
+      if (!settings) return sendJson(res, 400, { error: '請選擇 N5～N1 或商業敬語，以及 4、6 或 8 句。' });
+      const { level, levelCode, focus, turns } = settings;
       const {
         scenario = '在東京拉麵店點餐並指定麵條硬度',
-        level = 'N4（初級生活）',
-        turns = 6,
         style = 'photorealistic',
         model = 'gpt-4o-mini',
         save = true,
-      } = JSON.parse(raw || '{}');
+      } = input;
 
       const styleDesc = STYLE_PROMPTS[style] || STYLE_PROMPTS.photorealistic;
 
       const systemPrompt = `你是一位專業的日語教材編寫老師與實景攝影導演。
 請根據使用者指定的情境、日語程度與對話句數，產出一份自然道地的日文教學情境對話，並撰寫一段「超擬真日本實景照片」的英文 Image Prompt。
+
+本課程度固定為 ${level}。對話恰好 ${turns} 句，每句各佔 dialogue 一項。
+${focus}
+依此程度從對話挑選 4 到 6 個重點詞彙或搭配，繁中解釋本句的詞義和用法。文法解說須引用實際表達，說明它在此處的語意、語氣與前後文的關係，與逐句翻譯分開。日文原句、假名、羅馬音及繁中翻譯須逐句對應。
+${levelCode === 'N1' ? '繁中翻譯須保留假設、讓步和省略，不將假設當作事實或補寫未明說的結論。另在文法解說點出聽者如何從線索推論，區分說出口的內容與言外之意。' : ''}
 
 重要規則：
 1. 對話中必須自然安排一男一女兩位角色（或明確標記每位說話者的性別），同一位說話者在整段對話中的 gender 必須一致（只能是 "male" 或 "female"），以利後續分別使用男聲與女聲配音。
@@ -434,7 +503,7 @@ const server = http.createServer(async (req, res) => {
     }
   ],
   "grammar_tips": [
-    "1-2句實用的文法或日本文化禮儀提醒（繁體中文）"
+    "引用對話中的詞句，以繁體中文解釋文法在此情境的作用"
   ],
   "image_prompt": "A detailed photorealistic English photography prompt describing the exact real-world Japanese scene, the male and female people matching the dialogue (realistic everyday Japanese appearance, natural expressions, authentic clothing, props, real Japanese setting). Must incorporate: ${styleDesc}. Strictly no text, no subtitles, no speech bubbles."
 }`;
@@ -477,21 +546,22 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 500, { error: '模型回傳的 JSON 格式解析失敗，請再試一次。' });
       }
 
-      // 確保每句都有合法的 gender
-      if (Array.isArray(lesson.dialogue)) {
-        lesson.dialogue = lesson.dialogue.map((line, i) => ({
-          ...line,
-          gender: line.gender === 'male' || line.gender === 'female' ? line.gender : i % 2 === 0 ? 'female' : 'male',
-        }));
+      if (!validLesson(lesson, turns) || hasLevelConflict(lesson, levelCode)) {
+        return sendJson(res, 502, { error: '教材程度、句數或必要欄位不符，未存檔。' });
       }
+      // 確保每句都有合法的 gender
+      lesson.dialogue = lesson.dialogue.map((line, i) => ({
+        ...line,
+        gender: line.gender === 'male' || line.gender === 'female' ? line.gender : i % 2 === 0 ? 'female' : 'male',
+      }));
 
       const record = {
         id: makeLessonId(),
         createdAt: new Date().toISOString(),
         scenario,
         level,
-        levelCode: normalizeLevelCode(level),
-        turns: Number(turns),
+        levelCode,
+        turns,
         style,
         textModel: data.model || model,
         usage: data.usage || null,
@@ -513,23 +583,30 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // 9. 批次產生不重複的日文學習情境題目清單（供 N5/N4/N3 各 100 則批次任務使用）
+    // 9. 每次只規劃一個選定程度的主題
     if (pathname === '/api/batch/topics' && req.method === 'POST') {
       const apiKey = getApiKey();
       if (!apiKey) {
         return sendJson(res, 400, { error: '尚未設定有效的 OPENAI_API_KEY。' });
       }
 
-      const raw = await readRequestBody(req);
-      const { levelCode = 'N5', count = 10, model = 'gpt-4o-mini' } = JSON.parse(raw || '{}');
-      const existing = readIndex()
+      const input = JSON.parse(await readRequestBody(req) || '{}');
+      const settings = lessonSettings(input, true);
+      if (!settings) return sendJson(res, 400, { error: '批次請選擇 N5～N1，以及 4、6 或 8 句。' });
+      const { levelCode, focus, turns } = settings;
+      const { count = 10, model = 'gpt-4o-mini' } = input;
+      const safeCount = Number(count);
+      if (!['number', 'string'].includes(typeof count) || !Number.isInteger(safeCount) || safeCount < 1 || safeCount > 50) {
+        return sendJson(res, 400, { error: '每次規劃請指定 1 到 50 個主題。' });
+      }
+      const existing = readIndex().map(withLevelCode)
         .filter((item) => item.levelCode === levelCode)
         .map((item) => item.title_zh || item.scenario)
         .filter(Boolean);
 
-      const safeCount = Math.min(50, Math.max(1, Number(count) || 10));
-
       const sys = `你是資深日語課程規劃師。請為 ${levelCode} 程度設計 ${safeCount} 個「彼此完全不重複」且實用有趣的日本生活／旅遊／校園／職場對話情境描述（繁體中文，每則 15～35 字，具體描述地點、人物與要解決的事）。
+每個情境都要能在 ${turns} 句對話內展開。${focus}
+描述要提供足以發展上述語言任務的具體線索，不要預先寫出台詞或結論。
 必須避開以下已經建立過的主題：
 ${existing.slice(0, 120).join('、') || '（目前尚無）'}
 
@@ -564,7 +641,11 @@ ${existing.slice(0, 120).join('、') || '（目前尚無）'}
       try {
         parsed = JSON.parse(data.choices?.[0]?.message?.content || '{}');
       } catch {}
-      const topics = Array.isArray(parsed.topics) ? parsed.topics.slice(0, safeCount) : [];
+      if (!Array.isArray(parsed?.topics) || hasLevelConflict(parsed, levelCode)) {
+        return sendJson(res, 502, { error: '情境規劃程度或格式不符。' });
+      }
+      const topics = parsed.topics.filter((topic) => typeof topic === 'string' && topic.trim()).slice(0, safeCount);
+      if (!topics.length) return sendJson(res, 502, { error: '未收到可用的情境。' });
       return sendJson(res, 200, { topics, levelCode, existingCount: existing.length });
     }
 
