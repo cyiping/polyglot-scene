@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 540" role="img" aria-label="模擬教材插畫，拉麵店吧台上的一碗拉麵">
+  <defs>
+    <linearGradient id="wall" x2="0" y2="1">
+      <stop stop-color="#d99c5b"/><stop offset="1" stop-color="#ffe5a7"/>
+    </linearGradient>
+    <linearGradient id="bowl">
+      <stop stop-color="#eee6d8"/><stop offset=".55" stop-color="#fffdf2"/><stop offset="1" stop-color="#b19f8d"/>
+    </linearGradient>
+    <pattern id="slats" width="32" height="300" patternUnits="userSpaceOnUse">
+      <rect width="9" height="300" fill="#694231"/>
+    </pattern>
+  </defs>
+  <path fill="url(#wall)" d="M0 0h780v540H0z"/>
+  <path fill="url(#slats)" d="M0 0h155v330H0zM565 0h215v330H565z"/>
+  <path fill="#542e24" d="M0 288h780v30H0zM140 0h22v300h-22zM542 0h22v300h-22z"/>
+  <path fill="#9b3825" d="M0 0h168v113Q74 126 0 110zM174 0h177v122q-75 8-177-7zM357 0h179v115q-90 13-179 7zM542 0h238v106q-115 14-238 6z"/>
+  <text x="111" y="88" fill="#fff1ce" font-family="serif" font-weight="bold" font-size="70" letter-spacing="103">らーめん</text>
+  <path fill="#c4753d" d="M0 312h780v228H0z"/>
+  <path stroke="#a05a2d" stroke-width="5" d="M0 349h780M0 430h780M0 516h780"/>
+  <g fill="#403531">
+    <path d="M75 186h10v112H75zM96 179h10v110H96zM121 194h10v90h-10z" transform="rotate(8 100 300)"/>
+    <rect x="47" y="253" width="97" height="117" rx="14" fill="#384847"/>
+    <rect x="616" y="228" width="89" height="144" rx="26"/>
+    <rect x="609" y="217" width="102" height="29" rx="10" fill="#be3e22"/>
+    <circle cx="660" cy="295" r="22" fill="#f6cc91"/>
+    <ellipse cx="381" cy="463" rx="227" ry="32" opacity=".45"/>
+  </g>
+  <path d="M158 318q45 132 159 143v16h136v-16q98-11 151-143" fill="url(#bowl)"/>
+  <path d="M173 348q201 96 414 0M192 377q180 78 376 0" fill="none" stroke="#2a4d66" stroke-width="9"/>
+  <ellipse cx="381" cy="308" rx="225" ry="82" fill="#fff7e6"/>
+  <ellipse cx="381" cy="312" rx="205" ry="66" fill="#bc5b28"/>
+  <g stroke="#f5c05b" stroke-width="8" fill="none">
+    <path id="noodle" d="M244 301q65-46 127 1t145-5"/>
+    <use href="#noodle" y="16"/><use href="#noodle" y="32"/>
+  </g>
+  <path fill="#2d4033" d="m429 279 28-92 115 32-30 95z"/>
+  <g fill="#efbc8c" stroke="#9c4630" stroke-width="7">
+    <ellipse cx="314" cy="275" rx="55" ry="33"/>
+    <ellipse cx="269" cy="308" rx="56" ry="32"/>
+  </g>
+  <ellipse cx="484" cy="316" rx="58" ry="38" fill="#fff1d3"/>
+  <ellipse cx="490" cy="316" rx="31" ry="24" fill="#f5961d"/>
+  <path stroke="#4a7b36" stroke-width="15" stroke-dasharray="18 8" d="m327 299 86-41m-56 56 71-31m-58 47 62-26"/>
+  <path stroke="#fff9e9" stroke-width="10" stroke-linecap="round" opacity=".8" fill="none" d="M311 225c-50-31 26-41-4-74m60 70c-41-35 27-43-2-85m52 84c-35-25 28-37 2-66"/>
+  <path stroke="#562d20" stroke-width="11" stroke-linecap="round" d="m541 459 196-69m-188 88 193-74"/>
+</svg>
