@@ -1222,8 +1222,12 @@
     }
 
     function checkLessonRecord(record, settings) {
-      const lines = record?.lesson?.dialogue;
-      if (!record?.id || record.levelCode !== settings.levelCode || record.level !== settings.level ||
+      // 與 /api/lessons/:id 的路由一致。先檢查型別，避免單元素陣列被轉成有效編號。
+      if (typeof record?.id !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(record.id)) {
+        throw new Error('回傳的教材編號無效，請檢查教材庫。');
+      }
+      const lines = record.lesson?.dialogue;
+      if (record.levelCode !== settings.levelCode || record.level !== settings.level ||
           record.turns !== settings.turns || !Array.isArray(lines) || lines.length !== settings.turns) {
         throw new Error('回傳教材的程度或句數不符，請檢查教材庫。');
       }

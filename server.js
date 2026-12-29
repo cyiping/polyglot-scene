@@ -80,7 +80,7 @@ function makeLessonId() {
 }
 
 function sanitizeId(id) {
-  if (!id || !/^[a-zA-Z0-9_-]+$/.test(id)) return null;
+  if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(id)) return null;
   return id;
 }
 
@@ -150,8 +150,13 @@ function levelView(record) {
   return { code, label: code || (raw.length ? `未確認（${raw.join(' / ')}）` : '未確認') };
 }
 
-function forDisplay(record) {
-  return { ...record, levelView: levelView(record) };
+function forDisplay(record, source = record) {
+  return { ...record, levelView: levelView(source) };
+}
+
+// 舊索引可能含有推測的 N4。清單與規劃只採用原件的程度，讀不到時也不回推。
+function libraryForDisplay() {
+  return readIndex().map((item) => forDisplay(item, loadLessonRecord(item.id) ?? {}));
 }
 
 // 只有伺服器確定尚未開始寫檔的拒絕才附此標記。單看 HTTP 狀態無法判斷。
@@ -402,7 +407,7 @@ const server = http.createServer(async (req, res) => {
 
     // 4. 歷史教材庫列表與各程度已存檔數
     if (pathname === '/api/lessons' && req.method === 'GET') {
-      const list = readIndex().map(forDisplay);
+      const list = libraryForDisplay();
       const counts = { N5: 0, N4: 0, N3: 0, N2: 0, N1: 0, 商業敬語: 0, total: list.length };
       for (const item of list) {
         if (item.levelView.code) counts[item.levelView.code]++;
@@ -621,8 +626,8 @@ ${levelCode === 'N1' ? '繁中翻譯須保留假設、讓步和省略，不將�
       if (!['number', 'string'].includes(typeof count) || !Number.isInteger(safeCount) || safeCount < 1 || safeCount > 50) {
         return sendJson(res, 400, { error: '每次規劃請指定 1 到 50 個主題。' });
       }
-      const existing = readIndex()
-        .filter((item) => levelView(item).code === levelCode)
+      const existing = libraryForDisplay()
+        .filter((item) => item.levelView.code === levelCode)
         .map((item) => item.title_zh || item.scenario)
         .filter(Boolean);
 
