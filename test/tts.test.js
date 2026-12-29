@@ -7,8 +7,8 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { setTimeout: wait } = require('node:timers/promises');
 const { resolveVoice } = require('../lib/tts');
-const { decodeWav, measure } = require('../lib/audio');
-const { fixture, intent, tone, mp3, save, legacyPath, caption, delta } = require('./support');
+const { decodeWav, measure, checkLegacyMp3 } = require('../lib/audio');
+const { fixture, intent, tone, mp3, indexedMp3, save, legacyPath, caption, delta } = require('./support');
 
 const valid = mp3();
 const sound = buf => new Response(buf, { headers: { 'Content-Type': 'audio/mpeg' } });
@@ -116,6 +116,108 @@ test('old recording explicit only, legacy no-key playback, ID3-only and empty pr
   assert.equal(calls.length + live.calls.length, 0);
 });
 
+test('Info and Xing validate each selected total, without counting ID3 tags or treating TOC as a length', () => {
+  const { full } = indexedMp3();
+  assert.equal(full.length, 24524);
+  const tail = Buffer.alloc(128);
+  tail.write('TAG');
+  const tag = Buffer.from(full.subarray(0, 44));
+  tag[5] = 16;
+  tag.write('Xing', 20); // Not an MPEG header.
+  const footer = Buffer.from(tag.subarray(0, 10));
+  footer.write('3DI');
+  const audio = full.subarray(44 + 288);
+  assert.doesNotThrow(() => checkLegacyMp3(audio));
+  const invalid = data => assert.throws(() => checkLegacyMp3(data), { code: 'mp3' });
+  for (const marker of ['Info', 'Xing']) {
+    for (const flags of [0, 1, 2, 3, 4, 8, 13, 14, 15]) {
+      const info = Buffer.from(full.subarray(44, 44 + 288));
+      info.write(marker, 13);
+      info.writeUInt32BE(flags, 17);
+      info.fill(0x33, 21);
+      if (flags & 1) info.writeUInt32BE(84, 21);
+      if (flags & 2) info.writeUInt32BE(24480, flags & 1 ? 25 : 21);
+      const join = () => Buffer.concat([tag, footer, info, audio, tail]);
+      assert.doesNotThrow(() => checkLegacyMp3(join()));
+      if (flags & 3) invalid(Buffer.concat([info, audio.subarray(0, -288)]));
+      for (const offset of [flags & 1 ? 21 : 0, flags & 2 ? (flags & 1 ? 25 : 21) : 0].filter(Boolean)) {
+        const total = info.readUInt32BE(offset);
+        for (const value of [0, total - 1, total + 1]) {
+          info.writeUInt32BE(value, offset);
+          invalid(join());
+        }
+        info.writeUInt32BE(total, offset);
+      }
+    }
+  }
+  invalid(Buffer.concat([tag, audio])); // missing ID3v2.4 footer
+  invalid(full.subarray(0, 44 + 288)); // metadata only
+  const tiny = Buffer.from(full.subarray(44, 44 + 24));
+  tiny[2] = 0x14; // 8 kbps at 24 kHz
+  tiny.writeUInt32BE(4, 17); // TOC would cross into the next frame
+  invalid(Buffer.concat([tiny, audio]));
+});
+
+test('Xing location follows MPEG version, side information and CRC, including variable padded frames', () => {
+  // Fixed vectors for the framing check only. Integration tests use encoded audio.
+  for (const [header, channel, offset, lengths] of [
+    [0xfb, 0xc0, 21, [417, 523]], // MPEG-1 mono, 44.1 kHz
+    [0xfb, 0x00, 36, [417, 523]], // MPEG-1 stereo
+    [0xf3, 0x00, 21, [261, 314]], // MPEG-2 stereo, 22.05 kHz
+    [0xf2, 0xc0, 15, [261, 314]], // MPEG-2 mono, CRC
+    [0xf2, 0xc0, 13, [261, 314]], // CRC with fixed Xing offset
+    [0xe3, 0xc0, 13, [522, 627]], // MPEG-2.5 mono, 11.025 kHz
+  ]) {
+    const [a, b] = lengths;
+    const buf = Buffer.alloc(a + b + a);
+    buf.set([255, header, 0x90, channel], 0);
+    buf.set([255, header, 0xa2, channel], a);
+    buf.set([255, header, 0x90, channel], a + b);
+    buf.write('Xing', offset);
+    buf.writeUInt32BE(3, offset + 4);
+    buf.writeUInt32BE(2, offset + 8);
+    buf.writeUInt32BE(buf.length, offset + 12);
+    assert.doesNotThrow(() => checkLegacyMp3(buf));
+    assert.throws(() => checkLegacyMp3(buf.subarray(0, a + b)), /宣告 2 個音框，實收 1 個/);
+  }
+});
+
+test('whole-frame cut with matching HTTP length cannot be played or published, new intent recovers', async t => {
+  const { full, short } = indexedMp3();
+  let answer = short;
+  assert.equal(short.length, 7532);
+  const { post, dataDir, calls, live } = await fixture(t, {
+    fetch: () => new Response(answer, { headers: { 'Content-Type': 'audio/mpeg', 'Content-Length': String(answer.length) } }),
+  });
+  save(dataDir);
+  const line = { lessonId: 'B', lineIndex: 0, voice: 'ash' };
+  const old = legacyPath(dataDir, 'B', 'あした。', 'ash');
+  fs.writeFileSync(old, short);
+  await err(await post({ ...line, legacy: true }), 'mp3');
+  assert.equal(calls.length, 0);
+  const req = intent(line);
+  const res = await post(req);
+  assert.equal(res.status, 422);
+  assert.match(await res.text(), /宣告 84 個音框，實收 25 個.*宣告 24480 個 MPEG 位元組，實收 7488 個/);
+  answer = full;
+  await err(await post(req), 'replay');
+  await err(await post(line), 'missing');
+  assert.equal(wavs(dataDir).length, 0);
+  assert.equal(calls.length, 1);
+  clean(dataDir);
+  const recovered = await post(intent(line));
+  assert.equal(recovered.headers.get('X-TTS-Cache'), 'MISS');
+  const bytes = Buffer.from(await recovered.arrayBuffer());
+  const play = await post(line);
+  assert.equal(play.headers.get('X-TTS-Cache'), 'HIT');
+  assert.deepEqual(Buffer.from(await play.arrayBuffer()), bytes);
+  assert.equal(wavs(dataDir).length, 1);
+  assert.equal(calls.length, 2);
+  assert.equal(live.calls.length, 0);
+  assert.deepEqual(fs.readFileSync(old), short);
+  clean(dataDir);
+});
+
 test('missing decoder blocks old and newly requested MP3, native Live PCM remains usable', async t => {
   const { dataDir, post, calls } = await fixture(t, { decoder: 'no-such-offline-decoder-41' });
   save(dataDir);
@@ -196,6 +298,34 @@ test('server observes HTTP cancellation, closes session and leaves no file', asy
   assert.equal(wavs(dataDir).length, 0);
   clean(dataDir);
 });
+
+for (const event of ['started', 'closed']) {
+  test('each conflicting or malformed ' + event + ' setting blocks Live publication and replay', async t => {
+    let patch;
+    const { post, dataDir, calls, live } = await fixture(t, { events: {
+      start(c) {
+        c.emit({ type: 'session.started', session: event === 'started' ? { ...c.session, ...patch } : c.session });
+      },
+      close(c, end) {
+        if (event === 'closed') Object.assign(end.session, patch);
+        c.emit(end);
+      },
+    } });
+    for (patch of [{ store: true }, { delegation: { type: 'responses' } }, { store: 0 },
+                   { delegation: {} }, { delegation: { type: null } }, { delegation: 'client' }]) {
+      const body = intent();
+      const before = live.calls.length;
+      await err(await post(body), 'config');
+      await err(await post(body), 'replay');
+      await err(await post({ text: body.text }), 'missing');
+      assert.equal(live.calls.length, before + 1);
+      assert.ok(live.audits.at(-1).released);
+      assert.equal(wavs(dataDir).length, 0);
+      clean(dataDir);
+    }
+    assert.equal(calls.length, 0);
+  });
+}
 
 test('ambiguous Live result never reaches speech or reuses paid intent', async t => {
   const { post, dataDir, live, calls } = await fixture(t, { events: { close() {} } });

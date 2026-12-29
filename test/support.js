@@ -46,6 +46,27 @@ function mp3(pcm = tone()) {
   });
 }
 
+// A pipe is not seekable, so FFmpeg omits the Info frame. Prefix the real
+// MPEG-2 mono 96 kbps audio with a known ID3v2 tag and a matching Info frame.
+function indexedMp3() {
+  const buf = mp3(tone(1460, 500));
+  const skip = buf.toString('latin1', 0, 3) === 'ID3'
+    ? 10 + buf.subarray(6, 10).reduce((n, v) => n * 128 + v, 0) : 0;
+  const frames = buf.subarray(skip);
+  const tag = Buffer.alloc(44);
+  tag.write('ID3');
+  tag[3] = 4;
+  tag[9] = 34;
+  const info = Buffer.alloc(288);
+  frames.copy(info, 0, 0, 4);
+  info.write('Info', 13);
+  info.writeUInt32BE(3, 17);
+  info.writeUInt32BE(frames.length / 288, 21);
+  info.writeUInt32BE(frames.length + 288, 25);
+  const full = Buffer.concat([tag, info, frames]);
+  return { full, short: full.subarray(0, 44 + 288 * 26) };
+}
+
 function save(dataDir, id = 'B', lines = ['あした。', 'はい。', 'いいえ。']) {
   const dir = path.join(dataDir, 'lessons', id);
   fs.mkdirSync(path.join(dir, 'audio'), { recursive: true });
@@ -136,4 +157,4 @@ async function fixture(t, opts = {}) {
   return { ...app, dataDir, post, origin, state, live: fake, calls };
 }
 
-module.exports = { dispose, scratch, tone, mp3, save, legacyPath, delta, caption, fakeLive, intent, fixture, bind };
+module.exports = { dispose, scratch, tone, mp3, indexedMp3, save, legacyPath, delta, caption, fakeLive, intent, fixture, bind };

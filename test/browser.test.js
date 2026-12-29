@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { fixture, save, legacyPath, mp3, caption, delta, tone } = require('./support');
+const { fixture, save, legacyPath, mp3, indexedMp3, caption, delta, tone } = require('./support');
 const { browser } = require('./browser');
 
 test('delayed-save, favorite-then-switch, manual voice, actual player and cache', async t => {
@@ -126,13 +126,13 @@ test('middle-broken, changed selection, stop, stale same-ID action and full repl
 });
 
 test('batch: cancel, optional audio, failed lesson count, explicit replacement, bad middle MP3 and Live defaults', async t => {
-  const valid = mp3();
-  let plans = 0, lessons = 0, failNext = true, bad = false, speech = 0;
+  const { short } = indexedMp3();
+  let plans = 0, lessons = 0, failNext = true, answer, speech = 0;
   const { origin, calls, live } = await fixture(t, {
     fetch: (url, data) => {
       if (url.endsWith('audio/speech')) {
         speech++;
-        return new Response(bad ? Buffer.from('ID3 truncated data') : valid, { headers: { 'Content-Type': 'audio/mpeg' } });
+        return new Response(answer, { headers: { 'Content-Type': 'audio/mpeg', 'Content-Length': String(answer.length) } });
       }
       assert.ok(url.endsWith('chat/completions'));
       let result;
@@ -162,15 +162,18 @@ test('batch: cancel, optional audio, failed lesson count, explicit replacement, 
   const saved = await run('batchProgressText.textContent');
   assert.match(saved, /已存教材 3 \/ 3 則，嘗試 4 則，失敗 1 則/);
   console.log('oneLessonFailed', JSON.stringify({ plans, lessons, saved }));
-  bad = true;
-  await run("batchGenAudio.checked=true; jpMaleVoice.value='ash'; press('#btnStartBatch')");
-  assert.deepEqual([live.calls.length, speech], [6,3]);
-  assert.match(await run('batchProgressText.textContent'), /錄音成功 6 句、缺檔 0 句、失敗 3 句/);
-  assert.equal((await run('batchLog.textContent')).split('錄音成功 2 句、缺檔 0 句、失敗 1 句').length, 4);
-  console.log('badMp3', JSON.stringify({ live: live.calls.length, speech, status: await run('batchProgressText.textContent') }));
+  for (answer of [Buffer.from('ID3 truncated data'), short]) {
+    const before = live.calls.length, attempts = speech;
+    await run("batchGenAudio.checked=true; jpMaleVoice.value='ash'; press('#btnStartBatch')");
+    assert.deepEqual([live.calls.length - before, speech - attempts], [6,3]);
+    const status = await run('batchProgressText.textContent');
+    assert.match(status, /錄音成功 6 句、缺檔 0 句、失敗 3 句/);
+    assert.equal((await run('batchLog.textContent')).split('錄音成功 2 句、缺檔 0 句、失敗 1 句').length, 4);
+    console.log('badMp3', JSON.stringify({ bytes: answer.length, live: live.calls.length - before, speech: speech - attempts, status }));
+  }
   await run("jpMaleVoice.value='shida'; press('#btnStartBatch')");
-  assert.equal(live.calls.length, 15);
-  assert.equal(speech, 3);
+  assert.equal(live.calls.length, 21);
+  assert.equal(speech, 6);
   assert.deepEqual(live.calls.slice(-3).map(c => c.session.audio.output.voice), ['harema','shida','harema']);
   assert.match(await run('batchProgressText.textContent'), /錄音成功 9 句、缺檔 0 句、失敗 0 句/);
   console.log('Live batch', await run('batchProgressText.textContent'));

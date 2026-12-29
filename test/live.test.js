@@ -64,6 +64,46 @@ const change = patch => c => {
   patch(c.session);
   c.emit({ type: 'session.started', session: c.session });
 };
+
+for (const event of ['session.started', 'session.closed']) {
+  for (const [state, settings] of [
+    ['missing', {}],
+    ['null', { store: null, delegation: null }],
+    ['match', { store: false, delegation: { type: 'client' } }],
+    ['conflict', { store: true, delegation: { type: 'responses' } }],
+    ['invalid', { store: 'false', delegation: 'client' }],
+  ]) {
+    test(event + ' records ' + state + ' settings independently of the request and other event', async () => {
+      function send(c, message) {
+        const session = { ...message.session };
+        if (message.type === event) {
+          delete session.store;
+          delete session.delegation;
+          Object.assign(session, settings);
+        }
+        c.emit({ ...message, session });
+      }
+      const fake = fakeLive({
+        start: c => send(c, { type: 'session.started', session: c.session }),
+        close: send,
+      });
+      if (state === 'conflict' || state === 'invalid') await assert.rejects(request(fake), { code: 'config' });
+      else await request(fake);
+      released(fake);
+      const { requested, started, final } = JSON.parse(JSON.stringify(fake.audits[0]));
+      const [observed, other] = event === 'session.started' ? [started, final] : [final, started];
+      for (const [name, expected] of [['store', false], ['delegation', 'client']]) {
+        assert.equal(requested[name], expected);
+        assert.equal(other[name], expected);
+        assert.deepEqual(other.fields[name], { present: true, state: 'match', verified: true });
+        assert.deepEqual(observed.fields[name], { present: state !== 'missing', state, verified: state === 'match' });
+        if (state === 'missing' || state === 'invalid') assert.ok(!Object.hasOwn(observed, name));
+        else assert.equal(observed[name], name === 'store' ? settings.store : settings.delegation?.type ?? null);
+      }
+    });
+  }
+}
+
 const media = (buf, text = 'あした。') => c => { c.emit(caption(text)); c.emit(delta(buf)); };
 for (const [name, options, code] of [
   ['wrong model', { start: change(s => { s.model = 'gpt-live-1.1'; }) }, 'config'],

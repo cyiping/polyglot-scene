@@ -29,9 +29,21 @@
 
 依序串接每段原始字幕，保存每段起訖時間供會話內檢驗。採 NFC 正規化，忽略空白、「、。，！？」、英文驚嘆號及問號、末尾一個英文句點。其餘內容須逐字相同，不改讀音、不合併重複文字。完整比對包含關閉期間收到的資料。實際模型、音色、格式須在 `session.started` 和同一會話的 `session.closed` 都吻合。最後必須收到 `close_requested` 和有效累計秒數。
 
+本機要求 `store: false` 和 `delegation.type: "client"`，記在 `audit.requested`。兩個事件的回覆分別記在 `audit.started` 與 `audit.final`，各自保存 `store` 和 `delegation` 的類型值，以及 `fields` 中各欄的存在與驗證狀態。不根據請求或另一事件推定回覆，也不回填先前摘要。
+
+| 回覆 | present | state | verified | 處理 |
+|---|---|---|---|---|
+| 未提供 | false | missing | false | 不填值，沿用相容流程 |
+| 明示 null | true | null | false | 保留 null，沿用相容流程 |
+| 明示相符 | true | match | true | 保留回覆值 |
+| 明示衝突 | true | conflict | false | 拒絕儲存 |
+| 格式異常，例如委派物件缺少 type | true | invalid | false | 拒絕儲存 |
+
 音訊沒有獨立的完成事件。逐段驗證 Base64 與 PCM 完整樣本，以 10 ms 視窗估算有效訊號。排除靜音、過短、異常雜訊及完全重複的長語音區塊。字幕相符後還須有相稱的語音長度與至少 400 ms 實際句尾靜音才送出關閉要求。結案時又出現語音或額外用字，整句會被拒絕。這些檢查不能證明每個音節的發音、性別聽感或絕對沒有截尾。保留完整輸出供試聽，未使用外部轉錄。
 
-[傳統語音端點](https://developers.openai.com/api/reference/resources/audio/subresources/speech/methods/create) 的 MP3 與舊錄音先檢查完整 MPEG 音框，再交給本機 FFmpeg 解碼並檢查訊號。解碼器不可用時會提示，手選傳統聲音不會在缺解碼器時送出付費請求。這些檢查不能從舊 MP3 推斷實際台詞或供應商設定。
+[傳統語音端點](https://developers.openai.com/api/reference/resources/audio/subresources/speech/methods/create) 的 MP3 與舊錄音先逐框檢查 MPEG Layer III。若第一框含 Info 或 Xing，依旗標逐欄比對宣告與實收總數。音框數扣除資訊框，位元組數包含資訊框，兩者都排除開頭 ID3v2 和結尾 ID3v1。任一欄矛盾即拒播、拒存，不會自動重送。即使 HTTP 長度相符且能解出聲音，也可能在完整音框的邊界被截斷。
+
+通過結構檢查後，交給本機 FFmpeg 解碼並檢查訊號。解碼器不可用時會提示，手選傳統聲音不會在缺解碼器時送出付費請求。沒有宣告總數的舊檔仍可選播，但無法單靠解碼證明尾端沒有少掉整框。已轉成 WAV 的舊快取不含原始 MP3 框數，無法追溯這項比對。程式不會清除舊快取或裁剪停頓。
 
 ## 離線複驗
 
