@@ -19,8 +19,9 @@ const uiPreferences = {
     uiPreferences.write('ui_theme', root.dataset.theme);
   }
 
-  document.addEventListener('DOMContentLoaded', () => {
-    const picker = document.querySelector('.theme-picker');
+  // The parser calls this at the end of the header, even if the body is still streaming.
+  uiPreferences.bindThemePicker = header => {
+    const picker = header.querySelector('.theme-picker');
     for (const radio of picker.querySelectorAll('input')) {
       radio.checked = radio.value === root.dataset.theme;
       radio.addEventListener('change', () => {
@@ -29,5 +30,6 @@ const uiPreferences = {
         uiPreferences.write('ui_theme', radio.value);
       });
     }
-  });
+    header.hidden = false;
+  };
 })();

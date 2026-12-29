@@ -78,7 +78,7 @@ async function startBrowser(profile, screen = 'desktop') {
     viewport: { width: screens[screen][0], height: screens[screen][1] },
     isMobile: screen === 'mobile', hasTouch: screen === 'mobile',
     headless: true, serviceWorkers: 'block', locale: 'zh-TW', deviceScaleFactor: 1,
-    args: ['--disable-background-networking', '--disable-component-update', '--disable-sync',
+    args: ['--mute-audio', '--disable-background-networking', '--disable-component-update', '--disable-sync',
       '--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'],
   });
   browser.setDefaultTimeout(6000);
@@ -213,7 +213,12 @@ async function measure(page, theme, tab) {
       box.y >= 0 && box.bottom <= innerHeight && (!i || box.left >= labelBoxes[i - 1].right));
     const view = document.querySelector('.view.active');
     const image = document.querySelector('#jpImageFrame img');
+    const controlsVisible = [button, field, panel].every(sel => {
+      const element = document.querySelector(sel);
+      return view.contains(element) && element.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
+    });
     return {
+      controlsVisible,
       viewport: [innerWidth, innerHeight], pageWidth: document.documentElement.scrollWidth,
       viewWidth: [view.clientWidth, view.scrollWidth], wide, labelsFit, view: view.id,
       selected: document.querySelector('.theme-picker :checked').value,
@@ -227,6 +232,7 @@ async function measure(page, theme, tab) {
   }, tab);
   const [, bg, accent, panel] = themes[theme];
   assert.equal(data.view, 'view-' + tab);
+  assert.ok(data.controlsVisible);
   assert.equal(data.pageWidth, data.viewport[0]);
   assert.equal(data.viewWidth[0], data.viewWidth[1]);
   assert.ok(data.labelsFit);
@@ -248,7 +254,7 @@ async function measure(page, theme, tab) {
   assert.deepEqual(data.selectedTab, data.primary);
   assert.deepEqual(data.choice, [accent, bg]);
   assert.deepEqual(data.field, ['#25262b', panel]);
-  results.checks.push({ theme, tab, ...data, ratios });
+  return { theme, tab, ...data, ratios };
 }
 
 async function checkLiveState(page, screen) {
@@ -285,6 +291,8 @@ async function checkLiveState(page, screen) {
 }
 
 async function exerciseTabs(page, screen, dir) {
+  // Start on blue so each of the 24 checks changes the preference.
+  await choose(page, 'blue');
   await openLesson(page);
   for (const tab of ['jp', 'chat', 'library', 'batch']) {
     if (tab !== 'jp') await page.locator('[data-tab="' + tab + '"]').click();
@@ -301,9 +309,26 @@ async function exerciseTabs(page, screen, dir) {
     const state = () => page.evaluate(() => [...document.querySelectorAll('.view input, .view select, .view textarea')]
       .map(e => [e.id, e.value, e.checked, e.disabled]));
     const initial = await state();
+    await page.waitForFunction(() => [...document.images].every(img => img.complete));
+    const content = await page.evaluateHandle(() => ({
+      lesson: currentRecord, line: document.querySelector('.dialogue-item'),
+      image: document.querySelector('#jpImageFrame img'), view: document.querySelector('.view.active'),
+    }));
     for (const theme of Object.keys(themes)) {
+      const from = await page.locator('html').getAttribute('data-theme');
+      assert.notEqual(from, theme);
+      const requests = [];
+      const observe = req => requests.push(req.resourceType());
+      page.on('request', observe);
       await choose(page, theme);
-      await measure(page, theme, tab);
+      const measurement = await measure(page, theme, tab);
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      page.off('request', observe);
+      assert.deepEqual(requests, []);
+      const sameContent = await content.evaluate(({ lesson, line, image, view }) =>
+        lesson === currentRecord && line.isConnected && image.isConnected && view.matches('.view.active'));
+      assert.ok(sameContent);
+      results.checks.push({ ...measurement, from, sameContent, addedRequests: requests.length });
       assert.deepEqual(await state(), initial);
       if (tab === 'jp') {
         await capture(page, dir, screen, theme);
@@ -313,6 +338,7 @@ async function exerciseTabs(page, screen, dir) {
         assert.equal(hex(await button.evaluate(el => getComputedStyle(el).backgroundColor)), themes[theme][4]);
       }
     }
+    await content.dispose();
   }
   await page.locator('[data-tab="jp"]').click();
   await checkLiveState(page, screen);

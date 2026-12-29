@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Polyglot Scene｜多語擬真實景教材工坊</title>
-  <script src="/themes.js"></script>
   <style>
     :root {
       --scale: 1.15;
@@ -41,7 +40,7 @@
       font-weight: 600;
       cursor: pointer;
     }
-    .tab-btn.active { background: var(--accent); color: #fff; }
+    .tab-btn.active { background: var(--accent); color: #fff; transition-property: opacity; }
     .badge { font-size: calc(12px * var(--scale)); padding: 4px 12px; border-radius: 999px; font-weight: 500; }
     .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .font-controls {
@@ -228,12 +227,15 @@
       position: absolute;
       top: 2px;
       right: 2px;
-      background: rgba(15, 23, 42, 0.85);
+      background: #0f172a;
       color: #fca5a5;
       border: none;
-      border-radius: 4px;
-      padding: 1px 5px;
-      font-size: 11px;
+      border-radius: 2px;
+      padding: 0;
+      width: 22px;
+      height: 22px;
+      font-size: 15px;
+      line-height: 1;
       cursor: pointer;
     }
 
@@ -369,9 +371,10 @@
     .hint { font-size: calc(12px * var(--scale)); color: var(--muted); margin-top: 4px; }
   </style>
   <link rel="stylesheet" href="/themes.css" />
+  <script src="/themes.js"></script>
 </head>
 <body>
-  <header>
+  <header hidden>
     <div class="brand-group">
       <div class="brand">⚡ Polyglot Scene</div>
       <span id="keyBadge" class="badge warn">檢查 .env 中...</span>
@@ -399,6 +402,7 @@
       </div>
       <button id="btnTestConn" class="secondary small">測試連線並載入模型</button>
     </div>
+    <script>uiPreferences.bindThemePicker(document.currentScript.parentElement);</script>
   </header>
 
   <!-- ==================== TAB 1: 日文情境對話＋擬真生圖 ==================== -->
