@@ -1,0 +1,124 @@
+{
+  "id": "20261229_101910_54e3",
+  "createdAt": "2026-12-29T02:19:10.525Z",
+  "scenario": "在超市，母親帶著孩子選購晚餐食材。",
+  "level": "N5（入門基礎）",
+  "levelCode": "N5",
+  "turns": 6,
+  "style": "cinematic",
+  "textModel": "gpt-4o-mini-2024-07-18",
+  "usage": {
+    "prompt_tokens": 727,
+    "completion_tokens": 875,
+    "total_tokens": 1602,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+    }
+  },
+  "favorite": false,
+  "coverImage": "/data/lessons/20261229_101910_54e3/scene_01_1798510784113.webp",
+  "images": [
+    {
+      "file": "scene_01_1798510784113.webp",
+      "url": "/data/lessons/20261229_101910_54e3/scene_01_1798510784113.webp",
+      "model": "gpt-image-2",
+      "size": "1536x1024",
+      "quality": "medium",
+      "prompt": "A detailed photorealistic English photography prompt depicting a mother and her young son shopping in a Japanese supermarket. The scene shows them standing in the aisle with various fresh produce and ingredients around them. The mother is pointing towards a product while the child looks excited. The mother is wearing casual clothing, and the child is in a colorful t-shirt. The supermarket is busy with other shoppers, with bright and natural lighting illuminating the scene, capturing the essence of a typical Japanese shopping experience.",
+      "createdAt": "2026-12-29T02:19:44.114Z"
+    }
+  ],
+  "lesson": {
+    "title_ja": "スーパーでの買い物",
+    "title_zh": "在超市買東西",
+    "setting_zh": "母親帶著孩子在超市裡挑選晚餐的食材，氣氛輕鬆愉快。",
+    "dialogue": [
+      {
+        "speaker": "母親",
+        "gender": "female",
+        "ja": "今日は何を食べたいですか？",
+        "reading": "きょうはなにをたべたいですか？",
+        "romaji": "Kyō wa nani o tabetai desu ka?",
+        "zh": "今天想吃什麼呢？"
+      },
+      {
+        "speaker": "孩子",
+        "gender": "male",
+        "ja": "カレーがいい！",
+        "reading": "かれーがいい！",
+        "romaji": "Karē ga ii!",
+        "zh": "我想吃咖哩！"
+      },
+      {
+        "speaker": "母親",
+        "gender": "female",
+        "ja": "じゃあ、カレーの材料を探しましょう。",
+        "reading": "じゃあ、かれーのざいりょうをさがしましょう。",
+        "romaji": "Jā, karē no zairyō o sagashimashō.",
+        "zh": "那麼，我們來找咖哩的材料吧。"
+      },
+      {
+        "speaker": "孩子",
+        "gender": "male",
+        "ja": "お肉はどれ？",
+        "reading": "おにくはどれ？",
+        "romaji": "Oniku wa dore?",
+        "zh": "肉是什麼呢？"
+      },
+      {
+        "speaker": "母親",
+        "gender": "female",
+        "ja": "これがいいと思います。",
+        "reading": "これがいいとおもいます。",
+        "romaji": "Kore ga ii to omoimasu.",
+        "zh": "我覺得這個不錯。"
+      },
+      {
+        "speaker": "孩子",
+        "gender": "male",
+        "ja": "やった！カレーだ！",
+        "reading": "やった！かれーだ！",
+        "romaji": "Yatta! Karē da!",
+        "zh": "太好了！是咖哩！"
+      }
+    ],
+    "vocab": [
+      {
+        "word": "カレー",
+        "reading": "かれー",
+        "meaning_zh": "咖哩",
+        "note": "日本家庭常見的料理之一。"
+      },
+      {
+        "word": "材料",
+        "reading": "ざいりょう",
+        "meaning_zh": "材料",
+        "note": "烹飪所需的食材。"
+      },
+      {
+        "word": "お肉",
+        "reading": "おにく",
+        "meaning_zh": "肉",
+        "note": "指各類肉類。"
+      },
+      {
+        "word": "いい",
+        "reading": "いい",
+        "meaning_zh": "好、不錯",
+        "note": "常用於表示喜好的詞語。"
+      }
+    ],
+    "grammar_tips": [
+      "在日語中，表達意願時常用「たい」來表示想做某事。",
+      "在超市購物時，常使用「どれ？」來詢問物品。"
+    ],
+    "image_prompt": "A detailed photorealistic English photography prompt depicting a mother and her young son shopping in a Japanese supermarket. The scene shows them standing in the aisle with various fresh produce and ingredients around them. The mother is pointing towards a product while the child looks excited. The mother is wearing casual clothing, and the child is in a colorful t-shirt. The supermarket is busy with other shoppers, with bright and natural lighting illuminating the scene, capturing the essence of a typical Japanese shopping experience."
+  }
+}

@@ -1,0 +1,130 @@
+{
+  "id": "20261229_102052_5d88",
+  "createdAt": "2026-12-29T02:20:52.547Z",
+  "scenario": "在圖書館，學生與同學分享借書心得。",
+  "level": "N5（入門基礎）",
+  "levelCode": "N5",
+  "turns": 6,
+  "style": "cinematic",
+  "textModel": "gpt-4o-mini-2024-07-18",
+  "usage": {
+    "prompt_tokens": 725,
+    "completion_tokens": 1045,
+    "total_tokens": 1770,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+    }
+  },
+  "favorite": false,
+  "coverImage": "/data/lessons/20261229_102052_5d88/scene_01_1798510882873.webp",
+  "images": [
+    {
+      "file": "scene_01_1798510882873.webp",
+      "url": "/data/lessons/20261229_102052_5d88/scene_01_1798510882873.webp",
+      "model": "gpt-image-2",
+      "size": "1536x1024",
+      "quality": "medium",
+      "prompt": "A detailed photorealistic English photography prompt describing a real-world Japanese library scene. The scene includes a male student with casual clothing, sitting at a table with a book open, appearing engaged and animated while discussing with a female student who is also dressed casually. She has a notebook and pen in front of her, looking interested and smiling. The library is filled with bookshelves and warm, natural lighting illuminating the space. The photo captures the essence of a typical Japanese library setting with real-life students interacting naturally. Must incorporate: cinematic Japanese TV drama still photograph, shot on ARRI Alexa 35mm, realistic natural lighting with subtle shallow depth of field, authentic contemporary Japanese location and real-life people, true-to-life film grain and color grading, strictly live-action photo, NO anime, NO illustration, NO Studio Ghibli, NO text overlay. Strictly no text, no subtitles, no speech bubbles.",
+      "createdAt": "2026-12-29T02:21:22.874Z"
+    }
+  ],
+  "lesson": {
+    "title_ja": "図書館での会話",
+    "title_zh": "在圖書館的對話",
+    "setting_zh": "在安靜的圖書館裡，學生們正在討論他們最近借的書籍。這是一個學習和分享的好機會。",
+    "dialogue": [
+      {
+        "speaker": "健太",
+        "gender": "male",
+        "ja": "この本は面白いです。",
+        "reading": "このほんはおもしろいです。",
+        "romaji": "Kono hon wa omoshiroi desu.",
+        "zh": "這本書很有趣。"
+      },
+      {
+        "speaker": "美咲",
+        "gender": "female",
+        "ja": "本当に？何についての本ですか？",
+        "reading": "ほんとうに？なにについてのほんですか？",
+        "romaji": "Hontou ni? Nani ni tsuite no hon desu ka?",
+        "zh": "真的嗎？是關於什麼的書呢？"
+      },
+      {
+        "speaker": "健太",
+        "gender": "male",
+        "ja": "冒険の話です。",
+        "reading": "ぼうけんのはなしです。",
+        "romaji": "Bouken no hanashi desu.",
+        "zh": "是冒險的故事。"
+      },
+      {
+        "speaker": "美咲",
+        "gender": "female",
+        "ja": "それは楽しそうですね！",
+        "reading": "それはたのしそうですね！",
+        "romaji": "Sore wa tanoshisou desu ne!",
+        "zh": "聽起來很有趣呢！"
+      },
+      {
+        "speaker": "健太",
+        "gender": "male",
+        "ja": "はい、ぜひ読んでみてください。",
+        "reading": "はい、ぜひよんでみてください。",
+        "romaji": "Hai, zehi yonde mite kudasai.",
+        "zh": "是的，請一定要讀看看。"
+      },
+      {
+        "speaker": "美咲",
+        "gender": "female",
+        "ja": "わかりました。ありがとうございます！",
+        "reading": "わかりました。ありがとうございます！",
+        "romaji": "Wakarimashita. Arigatou gozaimasu!",
+        "zh": "我知道了。謝謝你！"
+      }
+    ],
+    "vocab": [
+      {
+        "word": "面白い",
+        "reading": "おもしろい",
+        "meaning_zh": "有趣的",
+        "note": "用來形容書籍或電影等"
+      },
+      {
+        "word": "冒険",
+        "reading": "ぼうけん",
+        "meaning_zh": "冒險",
+        "note": "常用於故事情節"
+      },
+      {
+        "word": "読む",
+        "reading": "よむ",
+        "meaning_zh": "讀",
+        "note": "動詞，表示閱讀"
+      },
+      {
+        "word": "ありがとう",
+        "reading": "ありがとうございます",
+        "meaning_zh": "謝謝",
+        "note": "正式的感謝用語"
+      },
+      {
+        "word": "ぜひ",
+        "reading": "ぜひ",
+        "meaning_zh": "一定，務必",
+        "note": "用於鼓勵他人做某事"
+      }
+    ],
+    "grammar_tips": [
+      "在日語中，常用「です」來斷定句子，讓句子更禮貌。",
+      "在圖書館這種安靜的地方，使用簡單的語言和禮貌的表達是非常重要的。"
+    ],
+    "image_prompt": "A detailed photorealistic English photography prompt describing a real-world Japanese library scene. The scene includes a male student with casual clothing, sitting at a table with a book open, appearing engaged and animated while discussing with a female student who is also dressed casually. She has a notebook and pen in front of her, looking interested and smiling. The library is filled with bookshelves and warm, natural lighting illuminating the space. The photo captures the essence of a typical Japanese library setting with real-life students interacting naturally. Must incorporate: cinematic Japanese TV drama still photograph, shot on ARRI Alexa 35mm, realistic natural lighting with subtle shallow depth of field, authentic contemporary Japanese location and real-life people, true-to-life film grain and color grading, strictly live-action photo, NO anime, NO illustration, NO Studio Ghibli, NO text overlay. Strictly no text, no subtitles, no speech bubbles."
+  }
+}

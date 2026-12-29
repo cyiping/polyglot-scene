@@ -1,0 +1,129 @@
+{
+  "id": "20261229_101645_c653",
+  "createdAt": "2026-12-29T02:16:45.064Z",
+  "scenario": "在學校，學生向老師請教數學作業的問題。",
+  "level": "N5（入門基礎）",
+  "levelCode": "N5",
+  "turns": 6,
+  "style": "cinematic",
+  "textModel": "gpt-4o-mini-2024-07-18",
+  "usage": {
+    "prompt_tokens": 727,
+    "completion_tokens": 939,
+    "total_tokens": 1666,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+    }
+  },
+  "favorite": false,
+  "coverImage": "/data/lessons/20261229_101645_c653/scene_01_1798510634509.webp",
+  "images": [
+    {
+      "file": "scene_01_1798510634509.webp",
+      "url": "/data/lessons/20261229_101645_c653/scene_01_1798510634509.webp",
+      "model": "gpt-image-2",
+      "size": "1536x1024",
+      "quality": "medium",
+      "prompt": "A detailed photorealistic English photography prompt describing a classroom scene in a Japanese school. The male student, wearing a school uniform, is looking slightly confused while speaking to his female teacher, who is in her professional attire. The classroom has desks, a chalkboard with math equations, and educational posters on the walls. The lighting is bright and natural, reflecting a typical school day, capturing the authentic atmosphere of a Japanese learning environment. The expressions on their faces are natural, showing engagement in the conversation.",
+      "createdAt": "2026-12-29T02:17:14.509Z"
+    }
+  ],
+  "lesson": {
+    "title_ja": "数学の質問",
+    "title_zh": "數學的問題",
+    "setting_zh": "在學校的教室裡，一名男學生正向女性老師請教數學作業的問題。",
+    "dialogue": [
+      {
+        "speaker": "健太",
+        "gender": "male",
+        "ja": "先生、数学の宿題がわかりません。",
+        "reading": "せんせい、すうがくのしゅくだいがわかりません。",
+        "romaji": "Sensei, suugaku no shukudai ga wakarimasen.",
+        "zh": "老師，我不懂數學作業。"
+      },
+      {
+        "speaker": "田中先生",
+        "gender": "female",
+        "ja": "どの問題がわからないの？",
+        "reading": "どのもんだいがわからないの？",
+        "romaji": "Dono mondai ga wakaranai no?",
+        "zh": "哪一題不懂呢？"
+      },
+      {
+        "speaker": "健太",
+        "gender": "male",
+        "ja": "三番の問題です。",
+        "reading": "さんばんのもんだいです。",
+        "romaji": "Sanban no mondai desu.",
+        "zh": "是第三題。"
+      },
+      {
+        "speaker": "田中先生",
+        "gender": "female",
+        "ja": "その問題は簡単よ。",
+        "reading": "そのもんだいはかんたんよ。",
+        "romaji": "Sono mondai wa kantan yo.",
+        "zh": "那題很簡單喔。"
+      },
+      {
+        "speaker": "健太",
+        "gender": "male",
+        "ja": "本当に？でも、どうして解くの？",
+        "reading": "ほんとうに？でも、どうしてとくの？",
+        "romaji": "Hontou ni? Demo, doushite toku no?",
+        "zh": "真的嗎？但要怎麼解呢？"
+      },
+      {
+        "speaker": "田中先生",
+        "gender": "female",
+        "ja": "まず、式を書いてみましょう。",
+        "reading": "まず、しきをかいてみましょう。",
+        "romaji": "Mazu, shiki o kaite mimashou.",
+        "zh": "首先，我們來寫出方程式吧。"
+      }
+    ],
+    "vocab": [
+      {
+        "word": "宿題",
+        "reading": "しゅくだい",
+        "meaning_zh": "作業",
+        "note": "一般用於學校的作業。"
+      },
+      {
+        "word": "問題",
+        "reading": "もんだい",
+        "meaning_zh": "問題",
+        "note": "指題目或問題。"
+      },
+      {
+        "word": "簡単",
+        "reading": "かんたん",
+        "meaning_zh": "簡單",
+        "note": "用來形容事情不複雜。"
+      },
+      {
+        "word": "解く",
+        "reading": "とく",
+        "meaning_zh": "解答",
+        "note": "用來表示解決問題。"
+      },
+      {
+        "word": "式",
+        "reading": "しき",
+        "meaning_zh": "方程式",
+        "note": "數學中的表達式或公式。"
+      }
+    ],
+    "grammar_tips": [
+      "在詢問問題時，可以使用「どの」來指特定的問題或物品。"
+    ],
+    "image_prompt": "A detailed photorealistic English photography prompt describing a classroom scene in a Japanese school. The male student, wearing a school uniform, is looking slightly confused while speaking to his female teacher, who is in her professional attire. The classroom has desks, a chalkboard with math equations, and educational posters on the walls. The lighting is bright and natural, reflecting a typical school day, capturing the authentic atmosphere of a Japanese learning environment. The expressions on their faces are natural, showing engagement in the conversation."
+  }
+}

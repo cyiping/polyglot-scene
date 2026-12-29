@@ -1,0 +1,129 @@
+{
+  "id": "20261229_102227_9ade",
+  "createdAt": "2026-12-29T02:22:27.224Z",
+  "scenario": "在電影院，朋友們討論看哪部電影比較好。",
+  "level": "N5（入門基礎）",
+  "levelCode": "N5",
+  "turns": 6,
+  "style": "cinematic",
+  "textModel": "gpt-4o-mini-2024-07-18",
+  "usage": {
+    "prompt_tokens": 726,
+    "completion_tokens": 978,
+    "total_tokens": 1704,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+    }
+  },
+  "favorite": false,
+  "coverImage": "/data/lessons/20261229_102227_9ade/scene_01_1798510976742.webp",
+  "images": [
+    {
+      "file": "scene_01_1798510976742.webp",
+      "url": "/data/lessons/20261229_102227_9ade/scene_01_1798510976742.webp",
+      "model": "gpt-image-2",
+      "size": "1536x1024",
+      "quality": "medium",
+      "prompt": "A detailed photorealistic English photography prompt describing a group of friends outside a Japanese cinema discussing which movie to watch. The scene features a young man and woman, both casually dressed, with smiling and animated expressions. They are surrounded by colorful movie posters and the entrance of a cinema in Japan. The lighting is natural, capturing a warm, inviting atmosphere that reflects excitement about the movies. Shot on ARRI Alexa 35mm, with realistic depth of field and color grading, strictly live-action photo, NO anime, NO illustration, NO Studio Ghibli, NO text overlay. Strictly no text, no subtitles, no speech bubbles.",
+      "createdAt": "2026-12-29T02:22:56.744Z"
+    }
+  ],
+  "lesson": {
+    "title_ja": "映画の話",
+    "title_zh": "電影的討論",
+    "setting_zh": "朋友們在電影院外面討論今天要看的電影，氣氛輕鬆愉快。",
+    "dialogue": [
+      {
+        "speaker": "健太",
+        "gender": "male",
+        "ja": "今日は何の映画を見ますか？",
+        "reading": "きょうはなんのえいがをみますか？",
+        "romaji": "Kyō wa nan no eiga o mimasu ka?",
+        "zh": "今天要看什麼電影呢？"
+      },
+      {
+        "speaker": "美咲",
+        "gender": "female",
+        "ja": "私はコメディが好きです。",
+        "reading": "わたしはこめでぃがすきです。",
+        "romaji": "Watashi wa komedi ga suki desu.",
+        "zh": "我喜歡喜劇片。"
+      },
+      {
+        "speaker": "健太",
+        "gender": "male",
+        "ja": "コメディは面白いですね。",
+        "reading": "こめでぃはおもしろいですね。",
+        "romaji": "Komedi wa omoshiroi desu ne.",
+        "zh": "喜劇真的很有趣呢。"
+      },
+      {
+        "speaker": "美咲",
+        "gender": "female",
+        "ja": "アクション映画も見たいです。",
+        "reading": "あくしょんえいがもみたいです。",
+        "romaji": "Akushon eiga mo mitai desu.",
+        "zh": "我也想看動作片。"
+      },
+      {
+        "speaker": "健太",
+        "gender": "male",
+        "ja": "じゃあ、両方見ましょう！",
+        "reading": "じゃあ、りょうほうみましょう！",
+        "romaji": "Jaa, ryōhō mimashou!",
+        "zh": "那我們就兩部都看吧！"
+      },
+      {
+        "speaker": "美咲",
+        "gender": "female",
+        "ja": "いいですね！楽しみです。",
+        "reading": "いいですね！たのしみです。",
+        "romaji": "Ii desu ne! Tanoshimi desu.",
+        "zh": "好啊！我很期待。"
+      }
+    ],
+    "vocab": [
+      {
+        "word": "映画",
+        "reading": "えいが",
+        "meaning_zh": "電影",
+        "note": "常用於日常對話中"
+      },
+      {
+        "word": "コメディ",
+        "reading": "こめでぃ",
+        "meaning_zh": "喜劇",
+        "note": "指搞笑的電影類型"
+      },
+      {
+        "word": "アクション",
+        "reading": "あくしょん",
+        "meaning_zh": "動作",
+        "note": "指包含動作場面或打鬥的電影"
+      },
+      {
+        "word": "面白い",
+        "reading": "おもしろい",
+        "meaning_zh": "有趣的",
+        "note": "形容詞，常用於描述好看的電影或書籍"
+      },
+      {
+        "word": "楽しみ",
+        "reading": "たのしみ",
+        "meaning_zh": "期待",
+        "note": "用於表達對某事的期待或興奮"
+      }
+    ],
+    "grammar_tips": [
+      "在日常對話中，表達喜好時可以使用「～が好きです」的句型。"
+    ],
+    "image_prompt": "A detailed photorealistic English photography prompt describing a group of friends outside a Japanese cinema discussing which movie to watch. The scene features a young man and woman, both casually dressed, with smiling and animated expressions. They are surrounded by colorful movie posters and the entrance of a cinema in Japan. The lighting is natural, capturing a warm, inviting atmosphere that reflects excitement about the movies. Shot on ARRI Alexa 35mm, with realistic depth of field and color grading, strictly live-action photo, NO anime, NO illustration, NO Studio Ghibli, NO text overlay. Strictly no text, no subtitles, no speech bubbles."
+  }
+}

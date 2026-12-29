@@ -1,0 +1,1786 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Polyglot Scene｜多語擬真實景教材工坊</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #0b1220;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #10a37f;
+      --accent-hover: #0d8c6d;
+      --blue: #3b82f6;
+      --pink: #ec4899;
+      --danger: #ef4444;
+      --warn: #f59e0b;
+      --scale: 1.15;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", "Hiragino Kaku Gothic ProN", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      padding: 12px 20px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand-group { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .brand { font-weight: 700; font-size: calc(18px * var(--scale)); }
+    .tabs {
+      display: inline-flex;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      border-radius: 7px;
+      padding: 7px 14px;
+      font-size: calc(13px * var(--scale));
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active { background: var(--accent); color: #fff; }
+    .badge { font-size: calc(12px * var(--scale)); padding: 4px 12px; border-radius: 999px; font-weight: 500; }
+    .badge.ok { background: rgba(16, 163, 127, 0.18); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.35); }
+    .badge.warn { background: rgba(245, 158, 11, 0.18); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.35); }
+    .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .font-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px 6px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .font-controls button {
+      padding: 3px 9px;
+      font-size: 13px;
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .font-controls button:hover { background: rgba(255, 255, 255, 0.1); }
+
+    .view { display: none; flex: 1; min-height: 0; }
+    .view.active { display: grid; }
+    .view.block-view.active { display: flex; flex-direction: column; overflow-y: auto; padding: 22px 26px; gap: 18px; }
+
+    .layout { grid-template-columns: 370px 1fr; }
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; overflow-y: auto; }
+      aside { border-right: none; border-bottom: 1px solid var(--border); }
+    }
+    aside {
+      background: var(--panel-2);
+      border-right: 1px solid var(--border);
+      padding: 18px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    label {
+      display: block;
+      font-size: calc(13px * var(--scale));
+      color: var(--muted);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+    select, input, textarea {
+      width: 100%;
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: calc(14px * var(--scale));
+      font-family: inherit;
+      line-height: 1.5;
+    }
+    select:focus, input:focus, textarea:focus { outline: none; border-color: var(--accent); }
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-size: calc(14px * var(--scale));
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s;
+    }
+    button:hover:not(:disabled) { background: var(--accent-hover); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.secondary { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    button.secondary:hover:not(:disabled) { background: rgba(255, 255, 255, 0.06); }
+    button.danger { background: rgba(239, 68, 68, 0.16); border: 1px solid rgba(239, 68, 68, 0.45); color: #fca5a5; }
+    button.danger:hover:not(:disabled) { background: rgba(239, 68, 68, 0.28); }
+    button.small { padding: 5px 11px; font-size: calc(13px * var(--scale)); }
+
+    .stat-box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-size: calc(13px * var(--scale));
+      line-height: 1.75;
+      color: var(--muted);
+    }
+    .stat-box strong { color: var(--text); }
+
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .preset-chip {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: calc(13px * var(--scale));
+      text-align: left;
+      cursor: pointer;
+    }
+    .preset-chip:hover { border-color: var(--accent); background: rgba(16, 163, 127, 0.12); }
+
+    .jp-workspace {
+      overflow-y: auto;
+      padding: 22px 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .card-title { font-size: calc(20px * var(--scale)); font-weight: 700; margin: 0; }
+    #jpTitleJa { font-size: calc(24px * var(--scale)); }
+    .card-subtitle { font-size: calc(16px * var(--scale)); color: var(--muted); margin-top: 4px; }
+    #jpSettingZh { font-size: calc(15px * var(--scale)); line-height: 1.7; margin-top: 10px; color: #cbd5e1; }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(300px, 460px) 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    .photo-card {
+      position: sticky;
+      top: 0;
+    }
+    .dialogue-card {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    @media (max-width: 1120px) {
+      .hero-grid { grid-template-columns: 1fr; }
+      .photo-card { position: static; }
+    }
+
+    .image-frame {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      min-height: 280px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .image-frame img { width: 100%; height: auto; display: block; }
+    .image-placeholder { padding: 24px; text-align: center; color: var(--muted); font-size: calc(15px * var(--scale)); line-height: 1.7; }
+
+    .thumb-strip {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+    .thumb-item {
+      position: relative;
+      width: 96px;
+      flex: 0 0 auto;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 2px solid var(--border);
+      cursor: pointer;
+      background: var(--panel-2);
+    }
+    .thumb-item.active { border-color: var(--accent); }
+    .thumb-item img { width: 100%; height: 64px; object-fit: cover; display: block; }
+    .thumb-del {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      background: rgba(15, 23, 42, 0.85);
+      color: #fca5a5;
+      border: none;
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .dialogue-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: calc(100vh - 330px);
+      min-height: 320px;
+      overflow-y: auto;
+      padding-right: 6px;
+      scroll-behavior: smooth;
+    }
+    .dialogue-item {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .dialogue-item.playing {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(16, 163, 127, 0.25);
+    }
+    .dialogue-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+    .speaker-group { display: inline-flex; align-items: center; gap: 8px; }
+    .speaker-tag {
+      font-size: calc(13px * var(--scale));
+      font-weight: 700;
+      color: #34d399;
+      background: rgba(16, 163, 127, 0.15);
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+    .gender-btn {
+      font-size: calc(12px * var(--scale));
+      padding: 2px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .gender-btn.male { border-color: rgba(59, 130, 246, 0.55); color: #93c5fd; background: rgba(59, 130, 246, 0.15); }
+    .gender-btn.female { border-color: rgba(236, 72, 153, 0.55); color: #f9a8d4; background: rgba(236, 72, 153, 0.15); }
+
+    .ja-line { font-size: calc(21px * var(--scale)); font-weight: 600; line-height: 1.65; }
+    .reading-line { font-size: calc(15px * var(--scale)); color: #93c5fd; margin-top: 4px; line-height: 1.5; }
+    .romaji-line { font-size: calc(13px * var(--scale)); color: var(--muted); margin-top: 3px; }
+    .zh-line { font-size: calc(16px * var(--scale)); color: #e2e8f0; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border); line-height: 1.6; }
+
+    .vocab-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+    .vocab-item { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
+    .vocab-word { font-size: calc(19px * var(--scale)); font-weight: 700; }
+    .vocab-reading { font-size: calc(14px * var(--scale)); color: #93c5fd; margin-top: 2px; }
+    .vocab-meaning { font-size: calc(16px * var(--scale)); margin-top: 6px; }
+    .vocab-note { font-size: calc(13px * var(--scale)); color: var(--muted); margin-top: 5px; line-height: 1.5; }
+
+    .tips-list { margin: 0; padding-left: 22px; line-height: 1.8; font-size: calc(16px * var(--scale)); color: #e2e8f0; }
+
+    .status-banner { padding: 12px 16px; border-radius: 8px; font-size: calc(14px * var(--scale)); display: none; }
+    .status-banner.info { display: block; background: rgba(59, 130, 246, 0.14); border: 1px solid rgba(59, 130, 246, 0.4); color: #93c5fd; }
+    .status-banner.error { display: block; background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.4); color: #fca5a5; }
+    .status-banner.success { display: block; background: rgba(16, 163, 127, 0.16); border: 1px solid rgba(52, 211, 153, 0.4); color: #6ee7b7; }
+    .toggle-row { display: flex; gap: 14px; align-items: center; font-size: calc(13px * var(--scale)); color: var(--muted); flex-wrap: wrap; }
+    .toggle-row label { display: inline-flex; align-items: center; gap: 5px; margin: 0; cursor: pointer; font-weight: 500; }
+    .toggle-row input[type="checkbox"] { width: auto; }
+    .empty-state { margin: auto; text-align: center; color: var(--muted); max-width: 580px; line-height: 1.8; font-size: calc(15px * var(--scale)); }
+    .empty-state h3 { color: var(--text); margin-bottom: 10px; font-size: calc(22px * var(--scale)); }
+
+    /* Progress Bars (N5/N4/N3 100目標) */
+    .progress-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+    .progress-card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    .progress-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; font-size: calc(15px * var(--scale)); font-weight: 700; }
+    .progress-bar-bg { height: 10px; background: var(--panel-2); border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+    .progress-bar-fill { height: 100%; background: var(--accent); width: 0%; transition: width 0.3s; }
+
+    /* Library Grid */
+    .filter-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .filter-bar input { max-width: 300px; }
+    .filter-bar select { max-width: 180px; }
+    .lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+    .lib-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: border-color 0.15s;
+    }
+    .lib-card:hover { border-color: var(--accent); }
+    .lib-cover {
+      height: 170px;
+      background: var(--panel-2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      font-size: calc(13px * var(--scale));
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .lib-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .lib-body { padding: 14px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+    .lib-meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: calc(12px * var(--scale)); color: var(--muted); }
+    .level-pill { background: rgba(59, 130, 246, 0.2); color: #93c5fd; padding: 2px 8px; border-radius: 999px; font-weight: 700; }
+    .lib-title-ja { font-size: calc(17px * var(--scale)); font-weight: 700; cursor: pointer; }
+    .lib-title-zh { font-size: calc(14px * var(--scale)); color: #cbd5e1; }
+    .lib-actions { display: flex; gap: 8px; margin-top: auto; padding-top: 10px; }
+
+    /* Batch Log */
+    .batch-log {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      height: 320px;
+      overflow-y: auto;
+      font-family: Consolas, monospace;
+      font-size: calc(13px * var(--scale));
+      line-height: 1.7;
+      white-space: pre-wrap;
+    }
+
+    /* Chat View */
+    main.chat-main { display: flex; flex-direction: column; min-height: 0; }
+    #messages { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+    .msg { max-width: 880px; padding: 14px 18px; border-radius: 12px; line-height: 1.7; font-size: calc(16px * var(--scale)); white-space: pre-wrap; word-break: break-word; }
+    .msg.user { align-self: flex-end; background: #1d4ed8; color: #fff; border-bottom-right-radius: 4px; }
+    .msg.assistant { align-self: flex-start; background: var(--panel); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+    .msg.error { align-self: center; background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.4); color: #fca5a5; font-size: calc(14px * var(--scale)); }
+    .msg-meta { margin-top: 8px; font-size: calc(12px * var(--scale)); color: var(--muted); }
+    .composer { padding: 14px 20px; background: var(--panel); border-top: 1px solid var(--border); display: flex; gap: 10px; align-items: flex-end; }
+    .composer textarea { flex: 1; resize: none; min-height: 48px; max-height: 180px; }
+    .hint { font-size: calc(12px * var(--scale)); color: var(--muted); margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand-group">
+      <div class="brand">⚡ Polyglot Scene</div>
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="jp">🇯🇵 情境生成</button>
+        <button class="tab-btn" data-tab="library">📚 歷史教材庫 (<span id="navLibCount">0</span>)</button>
+        <button class="tab-btn" data-tab="batch">📦 批次建庫 (N5/N4/N3)</button>
+        <button class="tab-btn" data-tab="chat">💬 一般對話</button>
+      </div>
+      <span id="keyBadge" class="badge warn">檢查 .env 中...</span>
+    </div>
+    <div class="header-actions">
+      <div class="font-controls" title="調整頁面字體大小">
+        <span>字體</span>
+        <button id="btnFontDec" type="button">A-</button>
+        <span id="fontScaleLabel">115%</span>
+        <button id="btnFontInc" type="button">A+</button>
+      </div>
+      <button id="btnTestConn" class="secondary small">測試連線並載入模型</button>
+    </div>
+  </header>
+
+  <!-- ==================== TAB 1: 日文情境對話＋擬真生圖 ==================== -->
+  <section id="view-jp" class="view layout active">
+    <aside>
+      <div>
+        <label>快速帶入熱門情境</label>
+        <div class="preset-grid">
+          <button class="preset-chip" data-scenario="在東京拉麵店點餐，詢問人氣招牌並指定麵條硬度與加點半熟蛋">🍜 拉麵店點餐</button>
+          <button class="preset-chip" data-scenario="在日本溫泉飯店辦理入住，詢問大浴場時間並提前寄放行李">🏨 飯店入住</button>
+          <button class="preset-chip" data-scenario="在新宿車站詢問站務員如何轉乘山手線與儲值 Suica 卡">🚃 車站問路</button>
+          <button class="preset-chip" data-scenario="在大阪藥妝店找感冒藥與防曬乳，並詢問免稅退稅流程">🛍️ 藥妝店免稅</button>
+          <button class="preset-chip" data-scenario="在京都祇園的抹茶咖啡廳點季節限定甜點，決定內用">🍵 京都咖啡廳</button>
+          <button class="preset-chip" data-scenario="在日本診所掛號看病，向醫生描述發燒、咳嗽與喉嚨痛的症狀">🏥 診所看病</button>
+        </div>
+      </div>
+
+      <div>
+        <label for="jpScenario">教學情境描述</label>
+        <textarea id="jpScenario" rows="3" placeholder="輸入想練習的日文情境...">在東京拉麵店點餐，詢問人氣招牌並指定麵條硬度與加點半熟蛋</textarea>
+      </div>
+
+      <div class="row-2">
+        <div>
+          <label for="jpLevel">日語程度</label>
+          <select id="jpLevel">
+            <option value="N5（入門基礎）">N5（入門）</option>
+            <option value="N4（初級生活）" selected>N4（初級）</option>
+            <option value="N3（中級自然）">N3（中級）</option>
+            <option value="N2（進階道地）">N2（進階）</option>
+            <option value="商業敬語（職場）">商業敬語</option>
+          </select>
+        </div>
+        <div>
+          <label for="jpTurns">對話句數</label>
+          <select id="jpTurns">
+            <option value="4">4 句</option>
+            <option value="6" selected>6 句（標準）</option>
+            <option value="8">8 句</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label for="jpStyle">實景攝影風格（全擬真、無動漫）</label>
+        <select id="jpStyle">
+          <option value="photorealistic" selected>超擬真日本實景攝影（DSLR 預設）</option>
+          <option value="cinematic">日劇電影實景劇照（35mm）</option>
+          <option value="documentary">日本街頭紀實街拍</option>
+          <option value="indoor_warm">日本室內自然光實拍</option>
+        </select>
+      </div>
+
+      <div class="row-2">
+        <div>
+          <label for="jpMaleVoice">👨 男聲配音</label>
+          <select id="jpMaleVoice">
+            <option value="onyx" selected>onyx（沉穩男聲）</option>
+            <option value="ash">ash（自然男聲）</option>
+            <option value="echo">echo（清爽男聲）</option>
+          </select>
+        </div>
+        <div>
+          <label for="jpFemaleVoice">👩 女聲配音</label>
+          <select id="jpFemaleVoice">
+            <option value="shimmer" selected>shimmer（溫柔女聲）</option>
+            <option value="coral">coral（親切女聲）</option>
+            <option value="nova">nova（明亮女聲）</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row-2">
+        <div>
+          <label for="jpTextModel">對話模型</label>
+          <select id="jpTextModel">
+            <option value="gpt-4o-mini" selected>gpt-4o-mini</option>
+            <option value="gpt-4o">gpt-4o</option>
+            <option value="gpt-4.1-mini">gpt-4.1-mini</option>
+            <option value="gpt-4.1">gpt-4.1</option>
+            <option value="gpt-5-mini">gpt-5-mini</option>
+          </select>
+        </div>
+        <div>
+          <label for="jpImageModel">生圖模型</label>
+          <select id="jpImageModel">
+            <option value="gpt-image-2" selected>gpt-image-2</option>
+            <option value="gpt-image-2.6-sunburst">gpt-image-2.6-sunburst</option>
+            <option value="gpt-image-2.6-flare">gpt-image-2.6-flare</option>
+            <option value="gpt-image-2.5-sunburst">gpt-image-2.5-sunburst</option>
+            <option value="gpt-image-2.5-flare">gpt-image-2.5-flare</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row-2">
+        <div>
+          <label for="jpImageSize">圖片比例</label>
+          <select id="jpImageSize">
+            <option value="1536x1024" selected>橫式寬圖（1536×1024）</option>
+            <option value="1024x1024">方形（1024×1024）</option>
+          </select>
+        </div>
+        <div>
+          <label for="jpImageQuality">生圖品質</label>
+          <select id="jpImageQuality">
+            <option value="low">Low（最省）</option>
+            <option value="medium" selected>Medium（均衡）</option>
+            <option value="high">High（最高細節）</option>
+          </select>
+        </div>
+      </div>
+
+      <button id="btnGenerateAll">✨ 一鍵生成「對話＋擬真情境圖」（自動存檔）</button>
+      <button id="btnGenerateTextOnly" class="secondary">僅生成對話教材並存檔</button>
+
+      <div class="stat-box">
+        <div><strong>本次生成與存檔</strong></div>
+        <div>教材編號：<span id="jpStatId">-</span></div>
+        <div>對話耗時：<span id="jpStatTextTime">-</span></div>
+        <div>對話 Tokens：<span id="jpStatTokens">-</span></div>
+        <div>生圖耗時：<span id="jpStatImgTime">-</span></div>
+      </div>
+    </aside>
+
+    <div class="jp-workspace">
+      <div id="jpStatusBanner" class="status-banner"></div>
+
+      <div id="jpEmptyState" class="empty-state">
+        <h3>🇯🇵 日文擬真情境對話＋生圖</h3>
+        <p>生成的每份教材都會<strong>自動存檔</strong>到本機 <code>data/lessons/</code>，包含擬真日本實景照、男女聲快取 MP3、Markdown 筆記與歷史教材庫管理。</p>
+        <p>在左側按「一鍵生成」，或到上方「📚 歷史教材庫」開啟已存教材。</p>
+      </div>
+
+      <div id="jpResultArea" style="display:none; flex-direction:column; gap:18px;">
+        <div class="card">
+          <div class="card-header" style="margin-bottom:0;">
+            <div>
+              <h2 class="card-title" id="jpTitleJa">-</h2>
+              <div class="card-subtitle" id="jpTitleZh">-</div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button id="btnFavCurrent" class="secondary small">☆ 收藏</button>
+              <button id="btnDownloadImg" class="secondary small" disabled>下載目前圖片</button>
+              <button id="btnDownloadMd" class="secondary small">下載 Markdown</button>
+            </div>
+          </div>
+          <div id="jpSettingZh"></div>
+        </div>
+
+        <div class="hero-grid">
+          <div class="card photo-card">
+            <div class="card-header">
+              <h3 class="card-title">📸 擬真情境實拍</h3>
+              <button id="btnRegenImg" class="secondary small">＋ 新增一張重繪比較</button>
+            </div>
+            <div class="image-frame" id="jpImageFrame">
+              <div class="image-placeholder">尚未生成圖片</div>
+            </div>
+            <div id="jpThumbStrip" class="thumb-strip"></div>
+            <div style="margin-top:12px;">
+              <label for="jpImagePrompt">英文攝影 Prompt（可微調後按「新增一張重繪比較」）</label>
+              <textarea id="jpImagePrompt" rows="4"></textarea>
+            </div>
+          </div>
+
+          <div class="card dialogue-card">
+            <div class="card-header">
+              <h3 class="card-title">💬 情境對話（男女配音）</h3>
+              <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                <button id="btnPlayAll" class="small">▶ 全篇對話連播</button>
+                <button id="btnStopAudio" class="secondary small" style="display:none;">⏹ 停止</button>
+              </div>
+            </div>
+            <div class="toggle-row" style="margin-bottom:12px;">
+              <label><input type="checkbox" id="toggleReading" checked /> 顯示假名</label>
+              <label><input type="checkbox" id="toggleRomaji" checked /> 顯示羅馬音</label>
+              <label><input type="checkbox" id="toggleZh" checked /> 顯示中文</label>
+              <span style="color:var(--muted);">（點角色旁的 👨/👩 可即時切換男女聲）</span>
+            </div>
+            <div id="jpDialogueList" class="dialogue-list"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">📚 重點單字與實用表達</h3>
+          </div>
+          <div id="jpVocabGrid" class="vocab-grid"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">💡 文法與日本文化小提醒</h3>
+          </div>
+          <ul id="jpTipsList" class="tips-list"></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 2: 歷史教材庫 ==================== -->
+  <section id="view-library" class="view block-view">
+    <div class="progress-grid">
+      <div class="progress-card">
+        <div class="progress-head"><span>N5 入門進度</span><span id="progN5Text">0 / 100</span></div>
+        <div class="progress-bar-bg"><div id="progN5Bar" class="progress-bar-fill"></div></div>
+      </div>
+      <div class="progress-card">
+        <div class="progress-head"><span>N4 初級進度</span><span id="progN4Text">0 / 100</span></div>
+        <div class="progress-bar-bg"><div id="progN4Bar" class="progress-bar-fill"></div></div>
+      </div>
+      <div class="progress-card">
+        <div class="progress-head"><span>N3 中級進度</span><span id="progN3Text">0 / 100</span></div>
+        <div class="progress-bar-bg"><div id="progN3Bar" class="progress-bar-fill"></div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">📚 已存檔教材列表</h2>
+        <div class="filter-bar">
+          <input id="libSearch" type="text" placeholder="搜尋標題或情境關鍵字..." />
+          <select id="libLevelFilter">
+            <option value="ALL">全部程度</option>
+            <option value="N5">N5</option>
+            <option value="N4">N4</option>
+            <option value="N3">N3</option>
+            <option value="N2">N2</option>
+            <option value="商業敬語">商業敬語</option>
+          </select>
+          <label style="display:inline-flex; align-items:center; gap:6px; margin:0; cursor:pointer;">
+            <input type="checkbox" id="libFavOnly" style="width:auto;" /> 只看收藏
+          </label>
+          <button id="btnRefreshLib" class="secondary small">重新整理</button>
+        </div>
+      </div>
+      <div id="libGrid" class="lib-grid"></div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 3: 批次建庫 (N5/N4/N3 各 100 則) ==================== -->
+  <section id="view-batch" class="view block-view">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">📦 批次自動建庫（目標：N5 / N4 / N3 各 100 則）</h2>
+          <div class="card-subtitle">自動產出不重複的日本生活情境、逐筆生成男女對話與擬真照片並即時存檔到 <code>data/lessons/</code>，可隨時暫停停止。</div>
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:12px; margin-bottom:14px;">
+        <div>
+          <label for="batchLevel">目標程度</label>
+          <select id="batchLevel">
+            <option value="N5（入門基礎）">N5（入門基礎）</option>
+            <option value="N4（初級生活）">N4（初級生活）</option>
+            <option value="N3（中級自然）">N3（中級自然）</option>
+          </select>
+        </div>
+        <div>
+          <label for="batchCount">本批次生成則數</label>
+          <select id="batchCount">
+            <option value="3">3 則（快速試跑）</option>
+            <option value="10" selected>10 則（推薦每批）</option>
+            <option value="25">25 則</option>
+            <option value="50">50 則</option>
+            <option value="100">100 則（完整一級）</option>
+          </select>
+        </div>
+        <div>
+          <label for="batchStyle">攝影風格</label>
+          <select id="batchStyle">
+            <option value="photorealistic" selected>超擬真日本實景攝影</option>
+            <option value="cinematic">日劇電影實景劇照</option>
+            <option value="documentary">日本街頭紀實街拍</option>
+            <option value="indoor_warm">日本室內自然光實拍</option>
+          </select>
+        </div>
+        <div>
+          <label for="batchQuality">圖片品質</label>
+          <select id="batchQuality">
+            <option value="low">Low（最省最快）</option>
+            <option value="medium" selected>Medium（推薦均衡）</option>
+            <option value="high">High（最高細節）</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="toggle-row" style="margin-bottom:16px;">
+        <label><input type="checkbox" id="batchGenImage" checked /> 同步生成擬真情境照</label>
+        <label><input type="checkbox" id="batchGenAudio" /> 同步預先生成並快取男女配音 MP3（會多花一點時間，也可留到點播時再自動快取）</label>
+      </div>
+
+      <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:14px;">
+        <button id="btnStartBatch">🚀 開始批次建庫</button>
+        <button id="btnStopBatch" class="danger" disabled>⏹ 停止（完成當前這則後暫停）</button>
+        <span id="batchProgressText" style="font-size:calc(14px * var(--scale)); color:#93c5fd; font-weight:600;">尚未開始</span>
+      </div>
+
+      <div class="progress-bar-bg" style="margin-bottom:14px;">
+        <div id="batchProgressBar" class="progress-bar-fill"></div>
+      </div>
+
+      <div id="batchLog" class="batch-log">等待啟動批次任務...</div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 4: 一般對話測試 ==================== -->
+  <section id="view-chat" class="view layout">
+    <aside>
+      <div>
+        <label for="modelSelect">模型（Model）</label>
+        <select id="modelSelect">
+          <option value="gpt-4o-mini">gpt-4o-mini（便宜快速）</option>
+          <option value="gpt-4o">gpt-4o</option>
+          <option value="gpt-4.1-mini">gpt-4.1-mini</option>
+          <option value="gpt-4.1">gpt-4.1</option>
+          <option value="gpt-5-mini">gpt-5-mini</option>
+          <option value="gpt-5">gpt-5</option>
+          <option value="o4-mini">o4-mini</option>
+        </select>
+      </div>
+      <div>
+        <label for="customModel">自訂模型 ID（選填）</label>
+        <input id="customModel" type="text" placeholder="例如：gpt-4o-mini" />
+      </div>
+      <div>
+        <label for="systemPrompt">System Prompt</label>
+        <textarea id="systemPrompt" rows="4">你是一個親切且精簡的繁體中文助理。</textarea>
+      </div>
+      <div>
+        <label for="temperature">Temperature：<span id="tempVal">0.7</span></label>
+        <input id="temperature" type="range" min="0" max="2" step="0.1" value="0.7" />
+      </div>
+      <button id="btnClear" class="secondary">清除對話</button>
+      <div class="stat-box">
+        <div><strong>最近一次用量</strong></div>
+        <div>耗時：<span id="statLatency">-</span></div>
+        <div>輸入 Tokens：<span id="statPrompt">-</span></div>
+        <div>輸出 Tokens：<span id="statCompletion">-</span></div>
+        <div>總計 Tokens：<span id="statTotal">-</span></div>
+      </div>
+    </aside>
+    <main class="chat-main">
+      <div id="messages">
+        <div class="empty-state" id="emptyState">
+          <h3>一般對話測試</h3>
+          <p>在下方輸入訊息即可進行多輪串流對話測試。</p>
+        </div>
+      </div>
+      <div class="composer">
+        <textarea id="promptInput" rows="2" placeholder="輸入訊息測試 API...（Enter 發送，Shift+Enter 換行）"></textarea>
+        <button id="btnSend">發送</button>
+      </div>
+    </main>
+  </section>
+
+  <script>
+    // ==================== 共用：分頁、字體縮放、狀態 ====================
+    const keyBadge = document.getElementById('keyBadge');
+    const btnTestConn = document.getElementById('btnTestConn');
+    const btnFontDec = document.getElementById('btnFontDec');
+    const btnFontInc = document.getElementById('btnFontInc');
+    const fontScaleLabel = document.getElementById('fontScaleLabel');
+    const navLibCount = document.getElementById('navLibCount');
+
+    let fontScale = parseFloat(localStorage.getItem('ui_font_scale') || '1.15');
+    function applyFontScale(val) {
+      fontScale = Math.min(1.6, Math.max(0.85, Math.round(val * 100) / 100));
+      document.documentElement.style.setProperty('--scale', fontScale);
+      fontScaleLabel.textContent = `${Math.round(fontScale * 100)}%`;
+      localStorage.setItem('ui_font_scale', String(fontScale));
+    }
+    btnFontDec.addEventListener('click', () => applyFontScale(fontScale - 0.1));
+    btnFontInc.addEventListener('click', () => applyFontScale(fontScale + 0.1));
+    applyFontScale(fontScale);
+
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.tab === tabName);
+      });
+      document.querySelectorAll('.view').forEach((v) => {
+        v.classList.toggle('active', v.id === `view-${tabName}`);
+      });
+      if (tabName === 'library') loadLibrary();
+    }
+
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    async function checkStatus() {
+      try {
+        const res = await fetch('/api/status');
+        const data = await res.json();
+        if (data.configured) {
+          keyBadge.className = 'badge ok';
+          keyBadge.textContent = `已載入 Key (${data.maskedKey})`;
+        } else {
+          keyBadge.className = 'badge warn';
+          keyBadge.textContent = '尚未在 .env 設定 API Key';
+        }
+      } catch {
+        keyBadge.className = 'badge warn';
+        keyBadge.textContent = '無法連線本機伺服器';
+      }
+    }
+
+    // ==================== TAB 1: 日文情境生成與檢視 ====================
+    const jpScenario = document.getElementById('jpScenario');
+    const jpLevel = document.getElementById('jpLevel');
+    const jpTurns = document.getElementById('jpTurns');
+    const jpStyle = document.getElementById('jpStyle');
+    const jpMaleVoice = document.getElementById('jpMaleVoice');
+    const jpFemaleVoice = document.getElementById('jpFemaleVoice');
+    const jpTextModel = document.getElementById('jpTextModel');
+    const jpImageModel = document.getElementById('jpImageModel');
+    const jpImageSize = document.getElementById('jpImageSize');
+    const jpImageQuality = document.getElementById('jpImageQuality');
+
+    const btnGenerateAll = document.getElementById('btnGenerateAll');
+    const btnGenerateTextOnly = document.getElementById('btnGenerateTextOnly');
+    const btnRegenImg = document.getElementById('btnRegenImg');
+    const btnDownloadImg = document.getElementById('btnDownloadImg');
+    const btnDownloadMd = document.getElementById('btnDownloadMd');
+    const btnFavCurrent = document.getElementById('btnFavCurrent');
+    const btnPlayAll = document.getElementById('btnPlayAll');
+    const btnStopAudio = document.getElementById('btnStopAudio');
+
+    const jpStatusBanner = document.getElementById('jpStatusBanner');
+    const jpEmptyState = document.getElementById('jpEmptyState');
+    const jpResultArea = document.getElementById('jpResultArea');
+    const jpTitleJa = document.getElementById('jpTitleJa');
+    const jpTitleZh = document.getElementById('jpTitleZh');
+    const jpSettingZh = document.getElementById('jpSettingZh');
+    const jpImageFrame = document.getElementById('jpImageFrame');
+    const jpThumbStrip = document.getElementById('jpThumbStrip');
+    const jpImagePrompt = document.getElementById('jpImagePrompt');
+    const jpDialogueList = document.getElementById('jpDialogueList');
+    const jpVocabGrid = document.getElementById('jpVocabGrid');
+    const jpTipsList = document.getElementById('jpTipsList');
+
+    const jpStatId = document.getElementById('jpStatId');
+    const jpStatTextTime = document.getElementById('jpStatTextTime');
+    const jpStatTokens = document.getElementById('jpStatTokens');
+    const jpStatImgTime = document.getElementById('jpStatImgTime');
+
+    const toggleReading = document.getElementById('toggleReading');
+    const toggleRomaji = document.getElementById('toggleRomaji');
+    const toggleZh = document.getElementById('toggleZh');
+
+    let currentRecord = null;
+    let activeAudio = null;
+    let stopSequenceFlag = false;
+
+    document.querySelectorAll('.preset-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        jpScenario.value = chip.dataset.scenario;
+      });
+    });
+
+    function setJpBanner(type, text) {
+      if (!text) {
+        jpStatusBanner.className = 'status-banner';
+        jpStatusBanner.textContent = '';
+        return;
+      }
+      jpStatusBanner.className = `status-banner ${type}`;
+      jpStatusBanner.textContent = text;
+    }
+
+    function applyDialogueVisibility() {
+      document.querySelectorAll('.reading-line').forEach((el) => {
+        el.style.display = toggleReading.checked ? 'block' : 'none';
+      });
+      document.querySelectorAll('.romaji-line').forEach((el) => {
+        el.style.display = toggleRomaji.checked ? 'block' : 'none';
+      });
+      document.querySelectorAll('.zh-line').forEach((el) => {
+        el.style.display = toggleZh.checked ? 'block' : 'none';
+      });
+    }
+    [toggleReading, toggleRomaji, toggleZh].forEach((cb) => cb.addEventListener('change', applyDialogueVisibility));
+
+    function stopAllAudio() {
+      stopSequenceFlag = true;
+      if (activeAudio) {
+        activeAudio.pause();
+        activeAudio = null;
+      }
+      document.querySelectorAll('.dialogue-item.playing').forEach((el) => el.classList.remove('playing'));
+      btnStopAudio.style.display = 'none';
+      btnPlayAll.disabled = false;
+    }
+    btnStopAudio.addEventListener('click', stopAllAudio);
+
+    function scrollDialogueToItem(itemEl) {
+      if (!itemEl || !jpDialogueList) return;
+      const listRect = jpDialogueList.getBoundingClientRect();
+      const itemRect = itemEl.getBoundingClientRect();
+      const targetTop =
+        jpDialogueList.scrollTop +
+        (itemRect.top - listRect.top) -
+        jpDialogueList.clientHeight / 2 +
+        itemRect.height / 2;
+      jpDialogueList.scrollTo({
+        top: Math.max(0, targetTop),
+        behavior: 'smooth',
+      });
+    }
+
+    function playSingleLine(lineIndex, lineObj, btnEl, itemEl) {
+      return new Promise(async (resolve) => {
+        if (activeAudio) {
+          activeAudio.pause();
+          activeAudio = null;
+        }
+        const origLabel = btnEl ? btnEl.textContent : '';
+        if (btnEl) {
+          btnEl.disabled = true;
+          btnEl.textContent = '🔊 載入...';
+        }
+        if (itemEl) {
+          itemEl.classList.add('playing');
+          scrollDialogueToItem(itemEl);
+        }
+        try {
+          const res = await fetch('/api/tts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              text: lineObj.ja || '',
+              gender: lineObj.gender || 'female',
+              maleVoice: jpMaleVoice.value,
+              femaleVoice: jpFemaleVoice.value,
+              lessonId: currentRecord?.id || null,
+              lineIndex,
+            }),
+          });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.error || '語音生成失敗');
+          }
+          const cacheHit = res.headers.get('X-TTS-Cache') === 'HIT';
+          const voiceUsed = res.headers.get('X-TTS-Voice') || '';
+          const blob = await res.blob();
+          const url = URL.createObjectURL(blob);
+          activeAudio = new Audio(url);
+          if (btnEl) btnEl.textContent = cacheHit ? `⚡ 播放中 (${voiceUsed})` : `🔊 播放中 (${voiceUsed})`;
+
+          const cleanup = () => {
+            if (btnEl) {
+              btnEl.textContent = cacheHit ? '⚡ 朗讀 (已快取)' : '🔊 朗讀 (已快取)';
+              btnEl.disabled = false;
+            }
+            if (itemEl) itemEl.classList.remove('playing');
+            URL.revokeObjectURL(url);
+            resolve(true);
+          };
+          activeAudio.onended = cleanup;
+          activeAudio.onerror = cleanup;
+          await activeAudio.play();
+        } catch (err) {
+          setJpBanner('error', `語音朗讀失敗：${err.message}`);
+          if (btnEl) {
+            btnEl.textContent = origLabel || '🔊 朗讀';
+            btnEl.disabled = false;
+          }
+          if (itemEl) itemEl.classList.remove('playing');
+          resolve(false);
+        }
+      });
+    }
+
+    btnPlayAll.addEventListener('click', async () => {
+      const dialogue = currentRecord?.lesson?.dialogue || [];
+      if (!dialogue.length) return;
+      stopAllAudio();
+      stopSequenceFlag = false;
+      btnPlayAll.disabled = true;
+      btnStopAudio.style.display = 'inline-block';
+
+      const items = jpDialogueList.querySelectorAll('.dialogue-item');
+      for (let i = 0; i < dialogue.length; i++) {
+        if (stopSequenceFlag) break;
+        const itemEl = items[i];
+        const btnEl = itemEl?.querySelector('.tts-btn');
+        scrollDialogueToItem(itemEl);
+        const ok = await playSingleLine(i, dialogue[i], btnEl, itemEl);
+        if (!ok || stopSequenceFlag) break;
+        await new Promise((r) => setTimeout(r, 350));
+      }
+      btnPlayAll.disabled = false;
+      btnStopAudio.style.display = 'none';
+    });
+
+    function renderImages(record) {
+      const images = record?.images || [];
+      const activeUrl = record?.coverImage || images[images.length - 1]?.url || null;
+
+      if (activeUrl) {
+        jpImageFrame.innerHTML = '';
+        const img = document.createElement('img');
+        img.src = activeUrl;
+        img.alt = record?.lesson?.title_zh || '日文擬真情境照';
+        jpImageFrame.appendChild(img);
+        btnDownloadImg.disabled = false;
+      } else {
+        jpImageFrame.innerHTML = '<div class="image-placeholder">尚未生成圖片</div>';
+        btnDownloadImg.disabled = true;
+      }
+
+      jpThumbStrip.innerHTML = '';
+      if (images.length > 0) {
+        images.forEach((imgObj) => {
+          const wrap = document.createElement('div');
+          wrap.className = `thumb-item${imgObj.url === activeUrl ? ' active' : ''}`;
+          wrap.title = `${imgObj.model || ''} (${imgObj.quality || ''})`;
+          const tImg = document.createElement('img');
+          tImg.src = imgObj.url;
+          wrap.appendChild(tImg);
+
+          wrap.addEventListener('click', async () => {
+            if (!currentRecord) return;
+            currentRecord.coverImage = imgObj.url;
+            renderImages(currentRecord);
+            await fetch(`/api/lessons/${currentRecord.id}`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ coverImage: imgObj.url }),
+            });
+            loadLibraryCount();
+          });
+
+          const del = document.createElement('button');
+          del.className = 'thumb-del';
+          del.textContent = '×';
+          del.title = '刪除此版本圖片';
+          del.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            if (!currentRecord || !confirm('確定要刪除這張圖片？')) return;
+            const res = await fetch(`/api/lessons/${currentRecord.id}`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ deleteImageUrl: imgObj.url }),
+            });
+            if (res.ok) {
+              currentRecord = await res.json();
+              renderImages(currentRecord);
+              loadLibraryCount();
+            }
+          });
+          wrap.appendChild(del);
+          jpThumbStrip.appendChild(wrap);
+        });
+      }
+    }
+
+    function renderRecord(record) {
+      stopAllAudio();
+      currentRecord = record;
+      const lesson = record.lesson || {};
+      jpEmptyState.style.display = 'none';
+      jpResultArea.style.display = 'flex';
+
+      jpStatId.textContent = record.id || '-';
+      if (record.usage) {
+        jpStatTokens.textContent = `${record.usage.total_tokens} (入 ${record.usage.prompt_tokens} / 出 ${record.usage.completion_tokens})`;
+      }
+
+      jpTitleJa.textContent = lesson.title_ja || '日文情境對話';
+      jpTitleZh.textContent = `${record.levelCode || ''} ｜ ${lesson.title_zh || ''}`;
+      jpSettingZh.textContent = lesson.setting_zh || '';
+      jpImagePrompt.value = lesson.image_prompt || '';
+      btnFavCurrent.textContent = record.favorite ? '★ 已收藏' : '☆ 收藏';
+
+      renderImages(record);
+
+      jpDialogueList.innerHTML = '';
+      (lesson.dialogue || []).forEach((line, idx) => {
+        const item = document.createElement('div');
+        item.className = 'dialogue-item';
+
+        const top = document.createElement('div');
+        top.className = 'dialogue-top';
+
+        const sGroup = document.createElement('div');
+        sGroup.className = 'speaker-group';
+
+        const tag = document.createElement('span');
+        tag.className = 'speaker-tag';
+        tag.textContent = line.speaker || '角色';
+
+        const gBtn = document.createElement('button');
+        const isMale = line.gender === 'male';
+        gBtn.className = `gender-btn ${isMale ? 'male' : 'female'}`;
+        gBtn.textContent = isMale ? '👨 男聲' : '👩 女聲';
+        gBtn.title = '點擊切換男聲／女聲';
+        gBtn.addEventListener('click', async () => {
+          const nextGender = line.gender === 'male' ? 'female' : 'male';
+          line.gender = nextGender;
+          gBtn.className = `gender-btn ${nextGender}`;
+          gBtn.textContent = nextGender === 'male' ? '👨 男聲' : '👩 女聲';
+          if (currentRecord?.id) {
+            await fetch(`/api/lessons/${currentRecord.id}`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ lineIndex: idx, gender: nextGender }),
+            });
+          }
+        });
+
+        sGroup.append(tag, gBtn);
+
+        const ttsBtn = document.createElement('button');
+        ttsBtn.className = 'secondary small tts-btn';
+        ttsBtn.textContent = '🔊 朗讀';
+        ttsBtn.addEventListener('click', () => playSingleLine(idx, line, ttsBtn, item));
+
+        top.append(sGroup, ttsBtn);
+
+        const ja = document.createElement('div');
+        ja.className = 'ja-line';
+        ja.textContent = line.ja || '';
+
+        const reading = document.createElement('div');
+        reading.className = 'reading-line';
+        reading.textContent = line.reading || '';
+
+        const romaji = document.createElement('div');
+        romaji.className = 'romaji-line';
+        romaji.textContent = line.romaji || '';
+
+        const zh = document.createElement('div');
+        zh.className = 'zh-line';
+        zh.textContent = line.zh || '';
+
+        item.append(top, ja, reading, romaji, zh);
+        jpDialogueList.appendChild(item);
+      });
+
+      jpVocabGrid.innerHTML = '';
+      (lesson.vocab || []).forEach((v) => {
+        const box = document.createElement('div');
+        box.className = 'vocab-item';
+        box.innerHTML = `
+          <div class="vocab-word"></div>
+          <div class="vocab-reading"></div>
+          <div class="vocab-meaning"></div>
+          <div class="vocab-note"></div>
+        `;
+        box.querySelector('.vocab-word').textContent = v.word || '';
+        box.querySelector('.vocab-reading').textContent = v.reading || '';
+        box.querySelector('.vocab-meaning').textContent = v.meaning_zh || '';
+        box.querySelector('.vocab-note').textContent = v.note || '';
+        jpVocabGrid.appendChild(box);
+      });
+
+      jpTipsList.innerHTML = '';
+      (lesson.grammar_tips || []).forEach((tip) => {
+        const li = document.createElement('li');
+        li.textContent = tip;
+        jpTipsList.appendChild(li);
+      });
+
+      applyDialogueVisibility();
+    }
+
+    btnFavCurrent.addEventListener('click', async () => {
+      if (!currentRecord) return;
+      const nextFav = !currentRecord.favorite;
+      const res = await fetch(`/api/lessons/${currentRecord.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ favorite: nextFav }),
+      });
+      if (res.ok) {
+        currentRecord = await res.json();
+        btnFavCurrent.textContent = currentRecord.favorite ? '★ 已收藏' : '☆ 收藏';
+        loadLibraryCount();
+      }
+    });
+
+    async function generateLessonText() {
+      const scenario = jpScenario.value.trim();
+      if (!scenario) {
+        setJpBanner('error', '請先輸入教學情境描述！');
+        return null;
+      }
+      setJpBanner('info', '⏳ 步驟 1/2：正在生成男女角色日文對話、單字並自動存檔...');
+      const t0 = performance.now();
+      const res = await fetch('/api/jp-lesson', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          scenario,
+          level: jpLevel.value,
+          turns: Number(jpTurns.value),
+          style: jpStyle.value,
+          model: jpTextModel.value,
+          save: true,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      const elapsed = ((performance.now() - t0) / 1000).toFixed(2);
+      jpStatTextTime.textContent = `${elapsed} 秒`;
+      renderRecord(data.record);
+      loadLibraryCount();
+      return data.record;
+    }
+
+    async function generateSceneImage() {
+      const prompt = jpImagePrompt.value.trim();
+      if (!prompt) {
+        setJpBanner('error', '生圖 Prompt 不能為空');
+        return;
+      }
+      setJpBanner('info', `📸 正在使用 ${jpImageModel.value} 生成擬真日本實景照並存入本機...`);
+      jpImageFrame.innerHTML = '<div class="image-placeholder">📸 正在拍攝擬真情境照，請稍候...</div>';
+      btnDownloadImg.disabled = true;
+
+      const t0 = performance.now();
+      const res = await fetch('/api/generate-image', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          lessonId: currentRecord?.id || null,
+          prompt,
+          model: jpImageModel.value,
+          size: jpImageSize.value,
+          quality: jpImageQuality.value,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        jpImageFrame.innerHTML = `<div class="image-placeholder" style="color:#fca5a5;">生圖失敗：${data.error || res.statusText}</div>`;
+        throw new Error(data.error || `HTTP ${res.status}`);
+      }
+      const elapsed = ((performance.now() - t0) / 1000).toFixed(2);
+      jpStatImgTime.textContent = `${elapsed} 秒`;
+
+      if (data.record) {
+        currentRecord = data.record;
+        renderImages(currentRecord);
+      } else {
+        const src = data.url || `data:image/png;base64,${data.b64_json}`;
+        jpImageFrame.innerHTML = `<img src="${src}" alt="日文擬真情境照" />`;
+        btnDownloadImg.disabled = false;
+      }
+      loadLibraryCount();
+      setJpBanner('success', `✅ 完成並已存檔到 data/lessons/${currentRecord?.id || ''}（生圖耗時 ${elapsed} 秒）！`);
+    }
+
+    function setJpButtonsDisabled(disabled) {
+      btnGenerateAll.disabled = disabled;
+      btnGenerateTextOnly.disabled = disabled;
+      btnRegenImg.disabled = disabled;
+    }
+
+    btnGenerateAll.addEventListener('click', async () => {
+      setJpButtonsDisabled(true);
+      try {
+        const rec = await generateLessonText();
+        if (rec) await generateSceneImage();
+      } catch (err) {
+        setJpBanner('error', `執行失敗：${err.message}`);
+      } finally {
+        setJpButtonsDisabled(false);
+      }
+    });
+
+    btnGenerateTextOnly.addEventListener('click', async () => {
+      setJpButtonsDisabled(true);
+      try {
+        const rec = await generateLessonText();
+        if (rec) setJpBanner('success', `✅ 已生成並存檔（${rec.id}），可微調 Prompt 後按「新增一張重繪比較」。`);
+      } catch (err) {
+        setJpBanner('error', `生成失敗：${err.message}`);
+      } finally {
+        setJpButtonsDisabled(false);
+      }
+    });
+
+    btnRegenImg.addEventListener('click', async () => {
+      setJpButtonsDisabled(true);
+      try {
+        await generateSceneImage();
+      } catch (err) {
+        setJpBanner('error', `生圖失敗：${err.message}`);
+      } finally {
+        setJpButtonsDisabled(false);
+      }
+    });
+
+    btnDownloadImg.addEventListener('click', () => {
+      const url = currentRecord?.coverImage || jpImageFrame.querySelector('img')?.src;
+      if (!url) return;
+      const extMatch = url.match(/\.(webp|png|jpg|jpeg)(?:\?|$)/i);
+      const ext = extMatch ? extMatch[1].toLowerCase() : 'webp';
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${(currentRecord?.lesson?.title_zh || 'jp-scene').replace(/[\\/:*?"<>|]/g, '_')}.${ext}`;
+      a.click();
+    });
+
+    btnDownloadMd.addEventListener('click', () => {
+      if (!currentRecord) return;
+      const a = document.createElement('a');
+      a.href = `/data/lessons/${currentRecord.id}/lesson.md`;
+      a.download = `${(currentRecord.lesson?.title_zh || currentRecord.id).replace(/[\\/:*?"<>|]/g, '_')}.md`;
+      a.click();
+    });
+
+    // ==================== TAB 2: 歷史教材庫 ====================
+    const libGrid = document.getElementById('libGrid');
+    const libSearch = document.getElementById('libSearch');
+    const libLevelFilter = document.getElementById('libLevelFilter');
+    const libFavOnly = document.getElementById('libFavOnly');
+    const btnRefreshLib = document.getElementById('btnRefreshLib');
+
+    let cachedLibrary = [];
+
+    async function loadLibraryCount() {
+      try {
+        const res = await fetch('/api/lessons');
+        const data = await res.json();
+        cachedLibrary = data.lessons || [];
+        navLibCount.textContent = data.counts?.total ?? cachedLibrary.length;
+        updateProgressBars(data.counts || {});
+      } catch {}
+    }
+
+    function updateProgressBars(counts) {
+      const setBar = (code, textId, barId) => {
+        const n = counts[code] || 0;
+        document.getElementById(textId).textContent = `${n} / 100`;
+        document.getElementById(barId).style.width = `${Math.min(100, n)}%`;
+      };
+      setBar('N5', 'progN5Text', 'progN5Bar');
+      setBar('N4', 'progN4Text', 'progN4Bar');
+      setBar('N3', 'progN3Text', 'progN3Bar');
+    }
+
+    function renderLibraryGrid() {
+      const kw = libSearch.value.trim().toLowerCase();
+      const lv = libLevelFilter.value;
+      const favOnly = libFavOnly.checked;
+
+      const filtered = cachedLibrary.filter((item) => {
+        if (lv !== 'ALL' && item.levelCode !== lv) return false;
+        if (favOnly && !item.favorite) return false;
+        if (kw) {
+          const hay = `${item.title_ja} ${item.title_zh} ${item.scenario} ${item.id}`.toLowerCase();
+          if (!hay.includes(kw)) return false;
+        }
+        return true;
+      });
+
+      libGrid.innerHTML = '';
+      if (filtered.length === 0) {
+        libGrid.innerHTML = '<div style="color:var(--muted); padding:20px;">目前沒有符合條件的已存檔教材。</div>';
+        return;
+      }
+
+      filtered.forEach((item) => {
+        const card = document.createElement('div');
+        card.className = 'lib-card';
+
+        const cover = document.createElement('div');
+        cover.className = 'lib-cover';
+        if (item.coverImage) {
+          const img = document.createElement('img');
+          img.src = item.coverImage;
+          img.alt = item.title_zh;
+          cover.appendChild(img);
+        } else {
+          cover.textContent = '（尚無情境照）';
+        }
+        cover.addEventListener('click', () => openLessonById(item.id));
+
+        const body = document.createElement('div');
+        body.className = 'lib-body';
+
+        const meta = document.createElement('div');
+        meta.className = 'lib-meta';
+        meta.innerHTML = `<span class="level-pill">${item.levelCode || ''}</span><span>${(item.createdAt || '').slice(0, 10)}</span>`;
+
+        const tJa = document.createElement('div');
+        tJa.className = 'lib-title-ja';
+        tJa.textContent = item.title_ja || item.id;
+        tJa.addEventListener('click', () => openLessonById(item.id));
+
+        const tZh = document.createElement('div');
+        tZh.className = 'lib-title-zh';
+        tZh.textContent = item.title_zh || item.scenario || '';
+
+        const actions = document.createElement('div');
+        actions.className = 'lib-actions';
+
+        const openBtn = document.createElement('button');
+        openBtn.className = 'small';
+        openBtn.textContent = '開啟學習';
+        openBtn.addEventListener('click', () => openLessonById(item.id));
+
+        const favBtn = document.createElement('button');
+        favBtn.className = 'secondary small';
+        favBtn.textContent = item.favorite ? '★' : '☆';
+        favBtn.addEventListener('click', async () => {
+          await fetch(`/api/lessons/${item.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ favorite: !item.favorite }),
+          });
+          await loadLibrary();
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.className = 'danger small';
+        delBtn.textContent = '刪除';
+        delBtn.addEventListener('click', async () => {
+          if (!confirm(`確定刪除教材「${item.title_zh || item.id}」？`)) return;
+          await fetch(`/api/lessons/${item.id}`, { method: 'DELETE' });
+          await loadLibrary();
+        });
+
+        actions.append(openBtn, favBtn, delBtn);
+        body.append(meta, tJa, tZh, actions);
+        card.append(cover, body);
+        libGrid.appendChild(card);
+      });
+    }
+
+    async function loadLibrary() {
+      await loadLibraryCount();
+      renderLibraryGrid();
+    }
+
+    async function openLessonById(id) {
+      const res = await fetch(`/api/lessons/${id}`);
+      if (!res.ok) return;
+      const rec = await res.json();
+      renderRecord(rec);
+      jpScenario.value = rec.scenario || '';
+      setJpBanner('info', `📂 已載入已存檔教材：${rec.id}`);
+      switchTab('jp');
+    }
+
+    [libSearch, libLevelFilter, libFavOnly].forEach((el) => el.addEventListener('input', renderLibraryGrid));
+    btnRefreshLib.addEventListener('click', loadLibrary);
+
+    // ==================== TAB 3: 批次建庫 ====================
+    const batchLevel = document.getElementById('batchLevel');
+    const batchCount = document.getElementById('batchCount');
+    const batchStyle = document.getElementById('batchStyle');
+    const batchQuality = document.getElementById('batchQuality');
+    const batchGenImage = document.getElementById('batchGenImage');
+    const batchGenAudio = document.getElementById('batchGenAudio');
+    const btnStartBatch = document.getElementById('btnStartBatch');
+    const btnStopBatch = document.getElementById('btnStopBatch');
+    const batchProgressText = document.getElementById('batchProgressText');
+    const batchProgressBar = document.getElementById('batchProgressBar');
+    const batchLog = document.getElementById('batchLog');
+
+    let batchRunning = false;
+    let batchStopRequested = false;
+
+    function logBatch(msg) {
+      const now = new Date().toLocaleTimeString('zh-TW', { hour12: false });
+      batchLog.textContent += `[${now}] ${msg}\n`;
+      batchLog.scrollTop = batchLog.scrollHeight;
+    }
+
+    btnStopBatch.addEventListener('click', () => {
+      batchStopRequested = true;
+      btnStopBatch.disabled = true;
+      logBatch('⏸ 已要求停止：將等待目前這則教材存檔完成後安全暫停...');
+    });
+
+    btnStartBatch.addEventListener('click', async () => {
+      if (batchRunning) return;
+      batchRunning = true;
+      batchStopRequested = false;
+      btnStartBatch.disabled = true;
+      btnStopBatch.disabled = false;
+      batchLog.textContent = '';
+
+      const levelFull = batchLevel.value;
+      const levelCode = (levelFull.match(/N[1-5]/) || ['N5'])[0];
+      const totalTarget = Number(batchCount.value);
+      let completed = 0;
+
+      logBatch(`🚀 開始批次建庫：${levelCode} 預計生成 ${totalTarget} 則（風格：${batchStyle.value}，品質：${batchQuality.value}）`);
+
+      try {
+        while (completed < totalTarget && !batchStopRequested) {
+          const chunk = Math.min(25, totalTarget - completed);
+          logBatch(`📝 正在規劃 ${chunk} 個不重複的 ${levelCode} 生活情境主題...`);
+          const tRes = await fetch('/api/batch/topics', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ levelCode, count: chunk, model: jpTextModel.value }),
+          });
+          const tData = await tRes.json();
+          if (!tRes.ok || !tData.topics?.length) {
+            throw new Error(tData.error || '無法產出情境主題');
+          }
+
+          for (const topic of tData.topics) {
+            if (batchStopRequested || completed >= totalTarget) break;
+            const num = completed + 1;
+            batchProgressText.textContent = `進行中：${num} / ${totalTarget}（${levelCode}）`;
+            logBatch(`--- [${num}/${totalTarget}] 生成對話：${topic}`);
+
+            try {
+              const lRes = await fetch('/api/jp-lesson', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  scenario: topic,
+                  level: levelFull,
+                  turns: Number(jpTurns.value),
+                  style: batchStyle.value,
+                  model: jpTextModel.value,
+                  save: true,
+                }),
+              });
+              const lData = await lRes.json();
+              if (!lRes.ok) throw new Error(lData.error || '對話生成失敗');
+              const rec = lData.record;
+              logBatch(`   ✅ 對話已存檔：${rec.id}（${rec.lesson?.title_zh || ''}）`);
+
+              if (batchGenImage.checked && rec.lesson?.image_prompt) {
+                logBatch(`   📸 生成擬真情境照 (${jpImageModel.value})...`);
+                const iRes = await fetch('/api/generate-image', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    lessonId: rec.id,
+                    prompt: rec.lesson.image_prompt,
+                    model: jpImageModel.value,
+                    size: jpImageSize.value,
+                    quality: batchQuality.value,
+                  }),
+                });
+                const iData = await iRes.json();
+                if (!iRes.ok) {
+                  logBatch(`   ⚠️ 生圖失敗（已保留文字教材）：${iData.error}`);
+                } else {
+                  logBatch(`   ✅ 擬真照片已存檔：${iData.savedImage?.file || ''}`);
+                }
+              }
+
+              if (batchGenAudio.checked && Array.isArray(rec.lesson?.dialogue)) {
+                logBatch(`   🔊 預先快取男女配音 (${rec.lesson.dialogue.length} 句)...`);
+                for (let li = 0; li < rec.lesson.dialogue.length; li++) {
+                  const line = rec.lesson.dialogue[li];
+                  await fetch('/api/tts', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      text: line.ja || '',
+                      gender: line.gender || 'female',
+                      maleVoice: jpMaleVoice.value,
+                      femaleVoice: jpFemaleVoice.value,
+                      lessonId: rec.id,
+                      lineIndex: li,
+                    }),
+                  });
+                }
+                logBatch(`   ✅ 語音快取完成`);
+              }
+
+              completed++;
+              batchProgressBar.style.width = `${Math.round((completed / totalTarget) * 100)}%`;
+              batchProgressText.textContent = `已完成：${completed} / ${totalTarget}（${levelCode}）`;
+              await loadLibraryCount();
+            } catch (itemErr) {
+              logBatch(`   ❌ 此則失敗，跳過繼續下一則：${itemErr.message}`);
+            }
+          }
+        }
+        logBatch(batchStopRequested ? `⏹ 批次任務已安全暫停（共完成 ${completed} 則）。` : `🎉 批次任務全部完成（共新增 ${completed} 則 ${levelCode} 教材）！`);
+      } catch (err) {
+        logBatch(`❌ 批次任務中斷：${err.message}`);
+      } finally {
+        batchRunning = false;
+        btnStartBatch.disabled = false;
+        btnStopBatch.disabled = true;
+      }
+    });
+
+    // ==================== TAB 4: 一般對話測試 ====================
+    const btnClear = document.getElementById('btnClear');
+    const modelSelect = document.getElementById('modelSelect');
+    const customModel = document.getElementById('customModel');
+    const systemPrompt = document.getElementById('systemPrompt');
+    const temperature = document.getElementById('temperature');
+    const tempVal = document.getElementById('tempVal');
+    const messagesEl = document.getElementById('messages');
+    const emptyState = document.getElementById('emptyState');
+    const promptInput = document.getElementById('promptInput');
+    const btnSend = document.getElementById('btnSend');
+
+    const statLatency = document.getElementById('statLatency');
+    const statPrompt = document.getElementById('statPrompt');
+    const statCompletion = document.getElementById('statCompletion');
+    const statTotal = document.getElementById('statTotal');
+
+    let history = [];
+    let isSending = false;
+
+    temperature.addEventListener('input', () => { tempVal.textContent = temperature.value; });
+
+    function appendMessage(role, text) {
+      if (emptyState) emptyState.style.display = 'none';
+      const div = document.createElement('div');
+      div.className = `msg ${role}`;
+      div.textContent = text;
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+      return div;
+    }
+
+    btnTestConn.addEventListener('click', async () => {
+      btnTestConn.disabled = true;
+      btnTestConn.textContent = '連線測試中...';
+      await checkStatus();
+      try {
+        const res = await fetch('/api/models');
+        const data = await res.json();
+        if (!res.ok) {
+          setJpBanner('error', `連線失敗：${data.error || '未知錯誤'}`);
+        } else {
+          const current = modelSelect.value;
+          modelSelect.innerHTML = '';
+          data.models.forEach((id) => {
+            const opt = document.createElement('option');
+            opt.value = id;
+            opt.textContent = id;
+            modelSelect.appendChild(opt);
+          });
+          if (data.models.includes(current)) modelSelect.value = current;
+
+          if (Array.isArray(data.imageModels) && data.imageModels.length > 0) {
+            const curImg = jpImageModel.value;
+            jpImageModel.innerHTML = '';
+            data.imageModels.forEach((id) => {
+              const opt = document.createElement('option');
+              opt.value = id;
+              opt.textContent = id;
+              jpImageModel.appendChild(opt);
+            });
+            if (data.imageModels.includes(curImg)) jpImageModel.value = curImg;
+          }
+          setJpBanner('success', `✅ API 連線成功！共載入 ${data.total} 個聊天模型、${(data.imageModels || []).length} 個生圖模型。`);
+        }
+      } catch (err) {
+        setJpBanner('error', `連線異常：${err.message}`);
+      } finally {
+        btnTestConn.disabled = false;
+        btnTestConn.textContent = '測試連線並載入模型';
+      }
+    });
+
+    btnClear.addEventListener('click', () => {
+      history = [];
+      messagesEl.innerHTML = '';
+      if (emptyState) {
+        emptyState.style.display = 'block';
+        messagesEl.appendChild(emptyState);
+      }
+    });
+
+    async function sendMessage() {
+      const content = promptInput.value.trim();
+      if (!content || isSending) return;
+      isSending = true;
+      btnSend.disabled = true;
+      promptInput.value = '';
+      appendMessage('user', content);
+      history.push({ role: 'user', content });
+
+      const model = customModel.value.trim() || modelSelect.value;
+      const sys = systemPrompt.value.trim();
+      const reqMessages = sys ? [{ role: 'system', content: sys }, ...history] : [...history];
+      const assistantDiv = appendMessage('assistant', '思考中...');
+      const startTime = performance.now();
+
+      try {
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model, messages: reqMessages, temperature: parseFloat(temperature.value), stream: true }),
+        });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          assistantDiv.className = 'msg error';
+          assistantDiv.textContent = `錯誤：${errData.error || res.statusText}`;
+          history.pop();
+          return;
+        }
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        let fullText = '';
+        let usage = null;
+        assistantDiv.textContent = '';
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop() || '';
+          for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed.startsWith('data:')) continue;
+            const dataStr = trimmed.slice(5).trim();
+            if (dataStr === '[DONE]') continue;
+            try {
+              const json = JSON.parse(dataStr);
+              const delta = json.choices?.[0]?.delta?.content;
+              if (delta) {
+                fullText += delta;
+                assistantDiv.textContent = fullText;
+                messagesEl.scrollTop = messagesEl.scrollHeight;
+              }
+              if (json.usage) usage = json.usage;
+            } catch {}
+          }
+        }
+        const elapsed = ((performance.now() - startTime) / 1000).toFixed(2);
+        history.push({ role: 'assistant', content: fullText });
+        statLatency.textContent = `${elapsed} 秒`;
+        if (usage) {
+          statPrompt.textContent = usage.prompt_tokens ?? '-';
+          statCompletion.textContent = usage.completion_tokens ?? '-';
+          statTotal.textContent = usage.total_tokens ?? '-';
+        }
+        const meta = document.createElement('div');
+        meta.className = 'msg-meta';
+        meta.textContent = `模型：${model} ｜ 耗時：${elapsed}s` +
+          (usage ? ` ｜ Tokens：${usage.total_tokens} (輸入 ${usage.prompt_tokens} / 輸出 ${usage.completion_tokens})` : '');
+        assistantDiv.appendChild(meta);
+      } catch (err) {
+        assistantDiv.className = 'msg error';
+        assistantDiv.textContent = `請求失敗：${err.message}`;
+        history.pop();
+      } finally {
+        isSending = false;
+        btnSend.disabled = false;
+        promptInput.focus();
+      }
+    }
+
+    btnSend.addEventListener('click', sendMessage);
+    promptInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+
+    checkStatus();
+    loadLibraryCount();
+  </script>
+</body>
+</html>

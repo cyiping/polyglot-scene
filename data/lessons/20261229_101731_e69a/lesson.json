@@ -1,0 +1,130 @@
+{
+  "id": "20261229_101731_e69a",
+  "createdAt": "2026-12-29T02:17:31.232Z",
+  "scenario": "在旅館，旅客向接待員詢問附近的景點。",
+  "level": "N5（入門基礎）",
+  "levelCode": "N5",
+  "turns": 6,
+  "style": "cinematic",
+  "textModel": "gpt-4o-mini-2024-07-18",
+  "usage": {
+    "prompt_tokens": 728,
+    "completion_tokens": 966,
+    "total_tokens": 1694,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+    }
+  },
+  "favorite": false,
+  "coverImage": "/data/lessons/20261229_101731_e69a/scene_01_1798510681597.webp",
+  "images": [
+    {
+      "file": "scene_01_1798510681597.webp",
+      "url": "/data/lessons/20261229_101731_e69a/scene_01_1798510681597.webp",
+      "model": "gpt-image-2",
+      "size": "1536x1024",
+      "quality": "medium",
+      "prompt": "A detailed photorealistic photography prompt describing a traditional Japanese ryokan setting, with a male guest in casual travel attire asking a female receptionist at the front desk about nearby tourist attractions. The scene should show authentic Japanese architectural details, warm lighting, and both characters displaying friendly expressions. The male guest looks curious while the female receptionist appears helpful and welcoming. The background should include elements typical of a ryokan, such as tatami mats and sliding doors, creating a cozy atmosphere.",
+      "createdAt": "2026-12-29T02:18:01.598Z"
+    }
+  ],
+  "lesson": {
+    "title_ja": "旅館での観光案内",
+    "title_zh": "旅館中的觀光詢問",
+    "setting_zh": "一位旅客在旅館的接待櫃檯詢問接待員，想了解附近的旅遊景點。",
+    "dialogue": [
+      {
+        "speaker": "旅客",
+        "gender": "male",
+        "ja": "近くに観光地はありますか？",
+        "reading": "ちかくに かんこうち は ありますか？",
+        "romaji": "Chikaku ni kankouchi wa arimasu ka?",
+        "zh": "附近有觀光景點嗎？"
+      },
+      {
+        "speaker": "接待員",
+        "gender": "female",
+        "ja": "はい、近くに神社があります。",
+        "reading": "はい、ちかくに じんじゃがあります。",
+        "romaji": "Hai, chikaku ni jinja ga arimasu.",
+        "zh": "有的，附近有神社。"
+      },
+      {
+        "speaker": "旅客",
+        "gender": "male",
+        "ja": "神社はどこですか？",
+        "reading": "じんじゃは どこですか？",
+        "romaji": "Jinja wa doko desu ka?",
+        "zh": "神社在哪裡？"
+      },
+      {
+        "speaker": "接待員",
+        "gender": "female",
+        "ja": "ここから歩いて十分です。",
+        "reading": "ここから あるいて じゅっぷんです。",
+        "romaji": "Koko kara aruite juppun desu.",
+        "zh": "從這裡走過去大約需要十分鐘。"
+      },
+      {
+        "speaker": "旅客",
+        "gender": "male",
+        "ja": "ありがとうございます。",
+        "reading": "ありがとうございます。",
+        "romaji": "Arigatou gozaimasu.",
+        "zh": "謝謝你。"
+      },
+      {
+        "speaker": "接待員",
+        "gender": "female",
+        "ja": "どういたしまして。楽しんでください。",
+        "reading": "どういたしまして。たのしんでください。",
+        "romaji": "Douitashimashite. Tanoshinde kudasai.",
+        "zh": "不客氣。祝你玩得開心。"
+      }
+    ],
+    "vocab": [
+      {
+        "word": "観光地",
+        "reading": "かんこうち",
+        "meaning_zh": "觀光景點",
+        "note": "指供遊客觀光的地方"
+      },
+      {
+        "word": "神社",
+        "reading": "じんじゃ",
+        "meaning_zh": "神社",
+        "note": "日本的神明廟宇"
+      },
+      {
+        "word": "歩いて",
+        "reading": "あるいて",
+        "meaning_zh": "走路",
+        "note": "表示移動方式"
+      },
+      {
+        "word": "十分",
+        "reading": "じゅっぷん",
+        "meaning_zh": "十分鐘",
+        "note": "時間單位，常用來表示時間長度"
+      },
+      {
+        "word": "楽しんで",
+        "reading": "たのしんで",
+        "meaning_zh": "享受、玩得開心",
+        "note": "常用於祝福他人"
+      }
+    ],
+    "grammar_tips": [
+      "在日本，詢問路線或景點時，使用「どこですか？」是很常見的表達方式。",
+      "感謝別人的時候可以使用「ありがとうございます」，這是非常基本且禮貌的用法。"
+    ],
+    "image_prompt": "A detailed photorealistic photography prompt describing a traditional Japanese ryokan setting, with a male guest in casual travel attire asking a female receptionist at the front desk about nearby tourist attractions. The scene should show authentic Japanese architectural details, warm lighting, and both characters displaying friendly expressions. The male guest looks curious while the female receptionist appears helpful and welcoming. The background should include elements typical of a ryokan, such as tatami mats and sliding doors, creating a cozy atmosphere."
+  }
+}

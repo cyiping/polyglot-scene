@@ -1,0 +1,124 @@
+{
+  "id": "20261229_102140_afe3",
+  "createdAt": "2026-12-29T02:21:40.588Z",
+  "scenario": "在公司，員工向上司報告專案進度。",
+  "level": "N5（入門基礎）",
+  "levelCode": "N5",
+  "turns": 6,
+  "style": "cinematic",
+  "textModel": "gpt-4o-mini-2024-07-18",
+  "usage": {
+    "prompt_tokens": 726,
+    "completion_tokens": 1037,
+    "total_tokens": 1763,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+    }
+  },
+  "favorite": false,
+  "coverImage": "/data/lessons/20261229_102140_afe3/scene_01_1798510930611.webp",
+  "images": [
+    {
+      "file": "scene_01_1798510930611.webp",
+      "url": "/data/lessons/20261229_102140_afe3/scene_01_1798510930611.webp",
+      "model": "gpt-image-2",
+      "size": "1536x1024",
+      "quality": "medium",
+      "prompt": "A detailed photorealistic English photography prompt describing a modern Japanese office setting, featuring a male employee in a business suit presenting a project update to a female supervisor, who is attentively listening at her desk. The office is filled with contemporary furniture, large windows showing a city view, and office supplies scattered around. The scene captures a professional atmosphere, with both characters displaying natural expressions and authentic clothing. Must incorporate: cinematic Japanese TV drama still photograph, shot on ARRI Alexa 35mm, realistic natural lighting with subtle shallow depth of field, authentic contemporary Japanese location and real-life people, true-to-life film grain and color grading, strictly live-action photo, NO anime, NO illustration, NO Studio Ghibli, NO text overlay. Strictly no text, no subtitles, no speech bubbles.",
+      "createdAt": "2026-12-29T02:22:10.612Z"
+    }
+  ],
+  "lesson": {
+    "title_ja": "プロジェクトの進捗報告",
+    "title_zh": "專案進度報告",
+    "setting_zh": "在公司辦公室，員工正在向上司報告專案的進度。氣氛緊張但專業。",
+    "dialogue": [
+      {
+        "speaker": "佐藤",
+        "gender": "male",
+        "ja": "佐藤です。プロジェクトの進捗を報告します。",
+        "reading": "さとうです。プロジェクトのしんちょくをほうこくします。",
+        "romaji": "Satou desu. Purojekuto no shinchoku o houkoku shimasu.",
+        "zh": "我是佐藤。我來報告專案的進度。"
+      },
+      {
+        "speaker": "鈴木",
+        "gender": "female",
+        "ja": "はい、お願いします。",
+        "reading": "はい、おねがいします。",
+        "romaji": "Hai, onegaishimasu.",
+        "zh": "好的，麻煩你了。"
+      },
+      {
+        "speaker": "佐藤",
+        "gender": "male",
+        "ja": "今、デザインが完成しました。",
+        "reading": "いま、デザインがかんせいしました。",
+        "romaji": "Ima, dezain ga kansei shimashita.",
+        "zh": "現在，設計已經完成了。"
+      },
+      {
+        "speaker": "鈴木",
+        "gender": "female",
+        "ja": "素晴らしいですね！次は何ですか？",
+        "reading": "すばらしいですね！つぎはなんですか？",
+        "romaji": "Subarashii desu ne! Tsugi wa nan desu ka?",
+        "zh": "太好了！接下來是什麼呢？"
+      },
+      {
+        "speaker": "佐藤",
+        "gender": "male",
+        "ja": "次はテストを始めます。",
+        "reading": "つぎはテストをはじめます。",
+        "romaji": "Tsugi wa tesuto o hajimemasu.",
+        "zh": "接下來會開始測試。"
+      },
+      {
+        "speaker": "鈴木",
+        "gender": "female",
+        "ja": "わかりました。頑張ってください。",
+        "reading": "わかりました。がんばってください。",
+        "romaji": "Wakarimashita. Ganbatte kudasai.",
+        "zh": "我明白了。請加油！"
+      }
+    ],
+    "vocab": [
+      {
+        "word": "進捗",
+        "reading": "しんちょく",
+        "meaning_zh": "進度",
+        "note": "常用於報告工作或專案的進展情況。"
+      },
+      {
+        "word": "完成",
+        "reading": "かんせい",
+        "meaning_zh": "完成",
+        "note": "表示某項工作或任務已經結束。"
+      },
+      {
+        "word": "テスト",
+        "reading": "てすと",
+        "meaning_zh": "測試",
+        "note": "通常指對產品或系統的測試。"
+      },
+      {
+        "word": "頑張る",
+        "reading": "がんばる",
+        "meaning_zh": "加油、努力",
+        "note": "用於鼓勵他人繼續努力。"
+      }
+    ],
+    "grammar_tips": [
+      "在正式場合中，使用敬語是很重要的，可以顯示對對方的尊重。",
+      "報告時要清晰明瞭，避免使用過於複雜的表達。"
+    ],
+    "image_prompt": "A detailed photorealistic English photography prompt describing a modern Japanese office setting, featuring a male employee in a business suit presenting a project update to a female supervisor, who is attentively listening at her desk. The office is filled with contemporary furniture, large windows showing a city view, and office supplies scattered around. The scene captures a professional atmosphere, with both characters displaying natural expressions and authentic clothing. Must incorporate: cinematic Japanese TV drama still photograph, shot on ARRI Alexa 35mm, realistic natural lighting with subtle shallow depth of field, authentic contemporary Japanese location and real-life people, true-to-life film grain and color grading, strictly live-action photo, NO anime, NO illustration, NO Studio Ghibli, NO text overlay. Strictly no text, no subtitles, no speech bubbles."
+  }
+}

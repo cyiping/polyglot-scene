@@ -1,0 +1,139 @@
+{
+  "id": "20261229_095939_a89e",
+  "createdAt": "2026-12-29T01:59:39.173Z",
+  "scenario": "在東京拉麵店點餐，詢問人氣招牌並指定麵條硬度與加點半熟蛋",
+  "level": "N4（初級生活）",
+  "levelCode": "N4",
+  "turns": 6,
+  "style": "photorealistic",
+  "textModel": "gpt-4o-mini-2024-07-18",
+  "usage": {
+    "prompt_tokens": 755,
+    "completion_tokens": 1090,
+    "total_tokens": 1845,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+    }
+  },
+  "favorite": false,
+  "coverImage": "/data/lessons/20261229_095939_a89e/scene_02_1798510048718.webp",
+  "images": [
+    {
+      "file": "scene_01_1798509610885.webp",
+      "url": "/data/lessons/20261229_095939_a89e/scene_01_1798509610885.webp",
+      "model": "gpt-image-2",
+      "size": "1536x1024",
+      "quality": "medium",
+      "prompt": "A detailed photorealistic English photography prompt describing a cozy ramen shop in Tokyo with warm ambient lighting, showing a male customer in casual clothing eagerly asking the female staff in an apron about the popular ramen. The female staff is smiling and holding a menu, with a bowl of ramen visible on the counter. The interior features wooden elements and traditional Japanese decorations, creating an authentic dining atmosphere. The expressions of both the male customer and the female staff are cheerful and natural, reflecting the friendly service typical in Japanese ramen shops. Shot on Sony A7R V 35mm f/2.0 lens, realistic skin texture, and authentic Japanese everyday clothing.",
+      "createdAt": "2026-12-29T02:00:10.886Z"
+    },
+    {
+      "file": "scene_02_1798510048718.webp",
+      "url": "/data/lessons/20261229_095939_a89e/scene_02_1798510048718.webp",
+      "model": "gpt-image-2",
+      "size": "1536x1024",
+      "quality": "medium",
+      "prompt": "A detailed photorealistic English photography prompt describing a cozy ramen shop in Tokyo with warm ambient lighting, showing a male customer in casual clothing eagerly asking the female staff in an apron about the popular ramen. The female staff is smiling and holding a menu, with a bowl of ramen visible on the counter. The interior features wooden elements and traditional Japanese decorations, creating an authentic dining atmosphere. The expressions of both the male customer and the female staff are cheerful and natural, reflecting the friendly service typical in Japanese ramen shops. Shot on Sony A7R V 35mm f/2.0 lens, realistic skin texture, and authentic Japanese everyday clothing.",
+      "createdAt": "2026-12-29T02:07:28.719Z"
+    }
+  ],
+  "lesson": {
+    "title_ja": "ラーメン屋での注文",
+    "title_zh": "在拉麵店點餐",
+    "setting_zh": "在東京的一家拉麵店，顧客正在詢問店員關於人氣招牌拉麵的資訊，並指定想要的麵條硬度和加點半熟蛋。",
+    "dialogue": [
+      {
+        "speaker": "健太",
+        "gender": "male",
+        "ja": "人気のラーメンはどれですか？",
+        "reading": "にんきのラーメンはどれですか？",
+        "romaji": "Ninki no rāmen wa dore desu ka?",
+        "zh": "請問人氣的拉麵是哪些呢？"
+      },
+      {
+        "speaker": "美咲",
+        "gender": "female",
+        "ja": "この店の一番人気は特製ラーメンです。",
+        "reading": "このみせのいちばんにんきはとくせいラーメンです。",
+        "romaji": "Kono mise no ichiban ninki wa tokusei rāmen desu.",
+        "zh": "這家店最受歡迎的是特製拉麵。"
+      },
+      {
+        "speaker": "健太",
+        "gender": "male",
+        "ja": "じゃあ、特製ラーメンをください。",
+        "reading": "じゃあ、とくせいラーメンをください。",
+        "romaji": "Jā, tokusei rāmen o kudasai.",
+        "zh": "那我就要一碗特製拉麵。"
+      },
+      {
+        "speaker": "美咲",
+        "gender": "female",
+        "ja": "麺の硬さはどうしますか？",
+        "reading": "めんのかたさはどうしますか？",
+        "romaji": "Men no katasa wa dō shimasu ka?",
+        "zh": "麵條的硬度要怎麼選擇呢？"
+      },
+      {
+        "speaker": "健太",
+        "gender": "male",
+        "ja": "硬めでお願いします。",
+        "reading": "かためでおねがいします。",
+        "romaji": "Katame de onegaishimasu.",
+        "zh": "請給我硬一點的麵條。"
+      },
+      {
+        "speaker": "美咲",
+        "gender": "female",
+        "ja": "半熟卵を追加しますか？",
+        "reading": "はんじゅくたまごをついかしますか？",
+        "romaji": "Hanjuku tamago o tsuika shimasu ka?",
+        "zh": "要加半熟蛋嗎？"
+      }
+    ],
+    "vocab": [
+      {
+        "word": "人気",
+        "reading": "にんき",
+        "meaning_zh": "人氣",
+        "note": "常用於詢問熱門商品。"
+      },
+      {
+        "word": "特製",
+        "reading": "とくせい",
+        "meaning_zh": "特製",
+        "note": "指特別製作的食物。"
+      },
+      {
+        "word": "麺",
+        "reading": "めん",
+        "meaning_zh": "麵條",
+        "note": "與拉麵相關的詞彙。"
+      },
+      {
+        "word": "硬め",
+        "reading": "かため",
+        "meaning_zh": "硬一點",
+        "note": "用來形容麵條的硬度。"
+      },
+      {
+        "word": "半熟卵",
+        "reading": "はんじゅくたまご",
+        "meaning_zh": "半熟蛋",
+        "note": "常見於拉麵的配料。"
+      }
+    ],
+    "grammar_tips": [
+      "在日本點餐時，可以用「ください」來表達請求，這是一種非常禮貌的用法。",
+      "詢問食物的時候，可以使用「どれですか？」來表示想要知道的選擇。"
+    ],
+    "image_prompt": "A detailed photorealistic English photography prompt describing a cozy ramen shop in Tokyo with warm ambient lighting, showing a male customer in casual clothing eagerly asking the female staff in an apron about the popular ramen. The female staff is smiling and holding a menu, with a bowl of ramen visible on the counter. The interior features wooden elements and traditional Japanese decorations, creating an authentic dining atmosphere. The expressions of both the male customer and the female staff are cheerful and natural, reflecting the friendly service typical in Japanese ramen shops. Shot on Sony A7R V 35mm f/2.0 lens, realistic skin texture, and authentic Japanese everyday clothing."
+  }
+}

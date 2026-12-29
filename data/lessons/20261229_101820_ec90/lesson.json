@@ -1,0 +1,129 @@
+{
+  "id": "20261229_101820_ec90",
+  "createdAt": "2026-12-29T02:18:20.304Z",
+  "scenario": "在咖啡廳，朋友們討論要點什麼飲料。",
+  "level": "N5（入門基礎）",
+  "levelCode": "N5",
+  "turns": 6,
+  "style": "cinematic",
+  "textModel": "gpt-4o-mini-2024-07-18",
+  "usage": {
+    "prompt_tokens": 729,
+    "completion_tokens": 950,
+    "total_tokens": 1679,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+    }
+  },
+  "favorite": false,
+  "coverImage": "/data/lessons/20261229_101820_ec90/scene_01_1798510733331.webp",
+  "images": [
+    {
+      "file": "scene_01_1798510733331.webp",
+      "url": "/data/lessons/20261229_101820_ec90/scene_01_1798510733331.webp",
+      "model": "gpt-image-2",
+      "size": "1536x1024",
+      "quality": "medium",
+      "prompt": "A detailed photorealistic English photography prompt describing a cozy Japanese café scene with a male and female friend discussing beverages. The male friend is casually dressed and has a warm smile, while the female friend is wearing a stylish outfit and looks engaged in the conversation. They are sitting at a small wooden table with a menu and a couple of drinks in front of them, surrounded by other patrons enjoying the café atmosphere. The lighting is soft and warm, capturing the relaxed ambiance of the café, shot on ARRI Alexa 35mm, with a subtle shallow depth of field and authentic Japanese interiors.",
+      "createdAt": "2026-12-29T02:18:53.333Z"
+    }
+  ],
+  "lesson": {
+    "title_ja": "カフェでの飲み物の話",
+    "title_zh": "在咖啡廳的飲料討論",
+    "setting_zh": "一群朋友在咖啡廳裡討論要點什麼飲料，氣氛輕鬆愉快。",
+    "dialogue": [
+      {
+        "speaker": "健太",
+        "gender": "male",
+        "ja": "何を飲みたいですか？",
+        "reading": "なにをのみたいですか？",
+        "romaji": "Nani o nomitai desu ka?",
+        "zh": "你們想喝什麼？"
+      },
+      {
+        "speaker": "美咲",
+        "gender": "female",
+        "ja": "私はコーヒーがいいです。",
+        "reading": "わたしはこーひーがいいです。",
+        "romaji": "Watashi wa kōhī ga ii desu.",
+        "zh": "我想要咖啡。"
+      },
+      {
+        "speaker": "健太",
+        "gender": "male",
+        "ja": "コーヒーはおいしいですね。",
+        "reading": "こーひーはおいしいですね。",
+        "romaji": "Kōhī wa oishii desu ne.",
+        "zh": "咖啡很好喝呢。"
+      },
+      {
+        "speaker": "美咲",
+        "gender": "female",
+        "ja": "他はどうですか？",
+        "reading": "ほかはどうですか？",
+        "romaji": "Hoka wa dō desu ka?",
+        "zh": "其他人呢？"
+      },
+      {
+        "speaker": "健太",
+        "gender": "male",
+        "ja": "私はジュースが好きです。",
+        "reading": "わたしはじゅーすがすきです。",
+        "romaji": "Watashi wa jūsu ga suki desu.",
+        "zh": "我喜歡果汁。"
+      },
+      {
+        "speaker": "美咲",
+        "gender": "female",
+        "ja": "そうですね。ジュースもいいですね。",
+        "reading": "そうですね。じゅーすもいいですね。",
+        "romaji": "Sō desu ne. Jūsu mo ii desu ne.",
+        "zh": "是啊，果汁也很好。"
+      }
+    ],
+    "vocab": [
+      {
+        "word": "飲み物",
+        "reading": "のみもの",
+        "meaning_zh": "飲料",
+        "note": "指各類飲品"
+      },
+      {
+        "word": "コーヒー",
+        "reading": "こーひー",
+        "meaning_zh": "咖啡",
+        "note": "常見的飲品之一"
+      },
+      {
+        "word": "ジュース",
+        "reading": "じゅーす",
+        "meaning_zh": "果汁",
+        "note": "通常是水果製成的飲品"
+      },
+      {
+        "word": "好き",
+        "reading": "すき",
+        "meaning_zh": "喜歡",
+        "note": "用來表達喜好"
+      },
+      {
+        "word": "おいしい",
+        "reading": "おいしい",
+        "meaning_zh": "美味的",
+        "note": "形容食物或飲料好吃"
+      }
+    ],
+    "grammar_tips": [
+      "在日本的咖啡廳，點飲料時通常會問服務生建議，這是很禮貌的方式。"
+    ],
+    "image_prompt": "A detailed photorealistic English photography prompt describing a cozy Japanese café scene with a male and female friend discussing beverages. The male friend is casually dressed and has a warm smile, while the female friend is wearing a stylish outfit and looks engaged in the conversation. They are sitting at a small wooden table with a menu and a couple of drinks in front of them, surrounded by other patrons enjoying the café atmosphere. The lighting is soft and warm, capturing the relaxed ambiance of the café, shot on ARRI Alexa 35mm, with a subtle shallow depth of field and authentic Japanese interiors."
+  }
+}

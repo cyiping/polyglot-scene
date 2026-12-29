@@ -1,0 +1,817 @@
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const ROOT_DIR = __dirname;
+const ENV_PATH = path.join(ROOT_DIR, '.env');
+const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
+const DATA_DIR = path.join(ROOT_DIR, 'data');
+const LESSONS_DIR = path.join(DATA_DIR, 'lessons');
+const INDEX_PATH = path.join(DATA_DIR, 'index.json');
+
+fs.mkdirSync(LESSONS_DIR, { recursive: true });
+
+/**
+ * 讀取並解析專案目錄下的 .env 檔案
+ */
+function readEnvFile() {
+  const env = {};
+  if (!fs.existsSync(ENV_PATH)) return env;
+  const content = fs.readFileSync(ENV_PATH, 'utf8');
+  for (const rawLine of content.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    const eqIndex = line.indexOf('=');
+    if (eqIndex === -1) continue;
+    const key = line.slice(0, eqIndex).trim();
+    let value = line.slice(eqIndex + 1).trim();
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+    env[key] = value;
+  }
+  return env;
+}
+
+function getApiKey() {
+  const fileEnv = readEnvFile();
+  const key = (fileEnv.OPENAI_API_KEY || process.env.OPENAI_API_KEY || '').trim();
+  if (!key || key === 'sk-proj-your-api-key-here' || key === 'your_openai_api_key_here') {
+    return '';
+  }
+  return key;
+}
+
+function maskKey(key) {
+  if (!key) return '';
+  if (key.length <= 12) return '***';
+  return `${key.slice(0, 7)}...${key.slice(-4)}`;
+}
+
+function sendJson(res, statusCode, data) {
+  res.writeHead(statusCode, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.end(JSON.stringify(data));
+}
+
+function readRequestBody(req) {
+  return new Promise((resolve, reject) => {
+    let body = '';
+    req.on('data', (chunk) => {
+      body += chunk;
+      if (body.length > 20 * 1024 * 1024) {
+        reject(new Error('Request body too large'));
+      }
+    });
+    req.on('end', () => resolve(body));
+    req.on('error', reject);
+  });
+}
+
+function makeLessonId() {
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  const rand = crypto.randomBytes(2).toString('hex');
+  return `${stamp}_${rand}`;
+}
+
+function sanitizeId(id) {
+  if (!id || !/^[a-zA-Z0-9_-]+$/.test(id)) return null;
+  return id;
+}
+
+function normalizeLevelCode(level = '') {
+  const m = String(level).match(/N[1-5]/i);
+  if (m) return m[0].toUpperCase();
+  if (/商業|敬語|職場/.test(level)) return '商業敬語';
+  return level || 'N4';
+}
+
+function readIndex() {
+  if (!fs.existsSync(INDEX_PATH)) return [];
+  try {
+    const arr = JSON.parse(fs.readFileSync(INDEX_PATH, 'utf8'));
+    return Array.isArray(arr) ? arr : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeIndex(list) {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.writeFileSync(INDEX_PATH, JSON.stringify(list, null, 2), 'utf8');
+}
+
+function buildLessonMarkdown(record) {
+  const l = record.lesson || {};
+  const lines = [
+    `# ${l.title_ja || ''}（${l.title_zh || ''}）`,
+    '',
+    `- 編號：${record.id}`,
+    `- 程度：${record.levelCode}（${record.level}）`,
+    `- 建立時間：${record.createdAt}`,
+    `- 情境：${record.scenario || ''}`,
+    '',
+    `> ${l.setting_zh || ''}`,
+    '',
+    '## 情境對話',
+    '',
+  ];
+  (l.dialogue || []).forEach((d, idx) => {
+    const g = d.gender === 'male' ? '男' : '女';
+    lines.push(`${idx + 1}. **${d.speaker}（${g}）**：${d.ja}`);
+    if (d.reading) lines.push(`   - 讀音：${d.reading}`);
+    if (d.romaji) lines.push(`   - 羅馬音：${d.romaji}`);
+    if (d.zh) lines.push(`   - 中文：${d.zh}`);
+    lines.push('');
+  });
+  lines.push('## 重點單字', '');
+  (l.vocab || []).forEach((v) => {
+    lines.push(`- **${v.word}**（${v.reading}）：${v.meaning_zh}${v.note ? ` — ${v.note}` : ''}`);
+  });
+  lines.push('', '## 文法與文化提醒', '');
+  (l.grammar_tips || []).forEach((t) => lines.push(`- ${t}`));
+  lines.push('', '## Image Prompt', '', '```text', l.image_prompt || '', '```', '');
+  return lines.join('\n');
+}
+
+function saveLessonRecord(record) {
+  const dir = path.join(LESSONS_DIR, record.id);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'lesson.json'), JSON.stringify(record, null, 2), 'utf8');
+  fs.writeFileSync(path.join(dir, 'lesson.md'), buildLessonMarkdown(record), 'utf8');
+
+  const list = readIndex();
+  const cover = record.coverImage || (record.images && record.images[0]?.url) || null;
+  const entry = {
+    id: record.id,
+    createdAt: record.createdAt,
+    title_ja: record.lesson?.title_ja || '',
+    title_zh: record.lesson?.title_zh || '',
+    scenario: record.scenario || '',
+    level: record.level || '',
+    levelCode: record.levelCode || normalizeLevelCode(record.level),
+    style: record.style || 'photorealistic',
+    coverImage: cover,
+    imageCount: (record.images || []).length,
+    favorite: Boolean(record.favorite),
+    textModel: record.textModel || '',
+    totalTokens: record.usage?.total_tokens || 0,
+  };
+
+  const idx = list.findIndex((item) => item.id === record.id);
+  if (idx >= 0) {
+    list[idx] = entry;
+  } else {
+    list.unshift(entry);
+  }
+  writeIndex(list);
+  return entry;
+}
+
+function loadLessonRecord(id) {
+  const safe = sanitizeId(id);
+  if (!safe) return null;
+  const file = path.join(LESSONS_DIR, safe, 'lesson.json');
+  if (!fs.existsSync(file)) return null;
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.mp3': 'audio/mpeg',
+  '.md': 'text/markdown; charset=utf-8',
+};
+
+const initialEnv = readEnvFile();
+const PORT = Number(initialEnv.PORT || process.env.PORT || 3000);
+
+// 全擬真日景攝影風格（完全排除動漫與吉卜力）
+const STYLE_PROMPTS = {
+  photorealistic:
+    'ultra-photorealistic candid photograph taken in real modern Japan, shot on Sony A7R V 35mm f/2.0 lens, natural ambient lighting, authentic Japanese everyday clothing and natural facial expressions, realistic skin texture, real Japanese interior or street background, strictly photographic realism, NO anime, NO cartoon, NO illustration, NO Studio Ghibli, NO painting, NO text overlay, NO speech bubbles',
+  cinematic:
+    'cinematic Japanese TV drama still photograph, shot on ARRI Alexa 35mm, realistic natural lighting with subtle shallow depth of field, authentic contemporary Japanese location and real-life people, true-to-life film grain and color grading, strictly live-action photo, NO anime, NO illustration, NO Studio Ghibli, NO text overlay',
+  documentary:
+    'authentic Japanese documentary street photography, candid real-life moment in Tokyo or Kyoto, natural daylight, realistic candid posture and genuine everyday atmosphere, shot on Leica Q3 28mm, strictly real photograph, NO anime, NO cartoon, NO Studio Ghibli, NO text overlay',
+  indoor_warm:
+    'photorealistic natural-light lifestyle interior photography in Japan, warm inviting realistic lighting inside an authentic Japanese shop, cafe, restaurant, or hotel, crisp DSLR photo detail, real people having a natural conversation, strictly photorealistic, NO anime, NO illustration, NO Studio Ghibli, NO text overlay',
+};
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, `http://localhost:${PORT}`);
+  const pathname = url.pathname;
+
+  try {
+    // 1. 狀態檢查
+    if (pathname === '/api/status' && req.method === 'GET') {
+      const apiKey = getApiKey();
+      return sendJson(res, 200, {
+        configured: Boolean(apiKey),
+        maskedKey: maskKey(apiKey),
+        envExists: fs.existsSync(ENV_PATH),
+      });
+    }
+
+    // 2. 取得可用模型列表
+    if (pathname === '/api/models' && req.method === 'GET') {
+      const apiKey = getApiKey();
+      if (!apiKey) {
+        return sendJson(res, 400, {
+          error: '尚未設定有效的 OPENAI_API_KEY，請先編輯專案目錄下的 .env 檔案。',
+        });
+      }
+
+      const upstream = await fetch('https://api.openai.com/v1/models', {
+        headers: { Authorization: `Bearer ${apiKey}` },
+      });
+
+      const data = await upstream.json().catch(() => ({}));
+      if (!upstream.ok) {
+        return sendJson(res, upstream.status, {
+          error: data?.error?.message || `OpenAI API 錯誤 (${upstream.status})`,
+        });
+      }
+
+      const allIds = (data.data || []).map((m) => m.id).sort();
+      const models = allIds.filter(
+        (id) => /^(gpt-|o[1-9]|chatgpt-)/.test(id) && !/image|audio|tts|transcribe|realtime/i.test(id)
+      );
+      const imageModels = allIds.filter((id) => /image|dall-e/i.test(id));
+
+      return sendJson(res, 200, { models, imageModels, total: models.length });
+    }
+
+    // 3. 一般聊天測試（串流 SSE）
+    if (pathname === '/api/chat' && req.method === 'POST') {
+      const apiKey = getApiKey();
+      if (!apiKey) {
+        return sendJson(res, 400, { error: '尚未設定有效的 OPENAI_API_KEY。' });
+      }
+
+      const raw = await readRequestBody(req);
+      const payload = JSON.parse(raw || '{}');
+      const { model = 'gpt-4o-mini', messages = [], temperature, stream = true } = payload;
+
+      if (!Array.isArray(messages) || messages.length === 0) {
+        return sendJson(res, 400, { error: 'messages 不能為空' });
+      }
+
+      const body = { model, messages, stream: Boolean(stream) };
+      if (typeof temperature === 'number' && !/^o[1-9]/.test(model)) {
+        body.temperature = temperature;
+      }
+      if (body.stream) {
+        body.stream_options = { include_usage: true };
+      }
+
+      const upstream = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(body),
+      });
+
+      if (!upstream.ok) {
+        const errData = await upstream.json().catch(() => ({}));
+        return sendJson(res, upstream.status, {
+          error: errData?.error?.message || `OpenAI API 錯誤 (${upstream.status})`,
+        });
+      }
+
+      if (!body.stream) {
+        return sendJson(res, 200, await upstream.json());
+      }
+
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-cache',
+        Connection: 'keep-alive',
+      });
+
+      const reader = upstream.body.getReader();
+      const decoder = new TextDecoder();
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        res.write(decoder.decode(value, { stream: true }));
+      }
+      res.end();
+      return;
+    }
+
+    // 4. 歷史教材庫列表 + N5/N4/N3 進度統計
+    if (pathname === '/api/lessons' && req.method === 'GET') {
+      const list = readIndex();
+      const counts = { N5: 0, N4: 0, N3: 0, N2: 0, N1: 0, 商業敬語: 0, total: list.length };
+      for (const item of list) {
+        const code = item.levelCode || normalizeLevelCode(item.level);
+        if (counts[code] !== undefined) counts[code]++;
+      }
+      return sendJson(res, 200, { lessons: list, counts });
+    }
+
+    // 5. 讀取單筆教材
+    const lessonMatch = pathname.match(/^\/api\/lessons\/([a-zA-Z0-9_-]+)$/);
+    if (lessonMatch && req.method === 'GET') {
+      const record = loadLessonRecord(lessonMatch[1]);
+      if (!record) return sendJson(res, 404, { error: '找不到此教材' });
+      return sendJson(res, 200, record);
+    }
+
+    // 6. 更新單筆教材（收藏、更換封面圖、更新角色性別、更新 Prompt 等）
+    if (lessonMatch && req.method === 'PATCH') {
+      const record = loadLessonRecord(lessonMatch[1]);
+      if (!record) return sendJson(res, 404, { error: '找不到此教材' });
+
+      const raw = await readRequestBody(req);
+      const patch = JSON.parse(raw || '{}');
+
+      if (typeof patch.favorite === 'boolean') record.favorite = patch.favorite;
+      if (typeof patch.coverImage === 'string') record.coverImage = patch.coverImage;
+      if (typeof patch.image_prompt === 'string' && record.lesson) {
+        record.lesson.image_prompt = patch.image_prompt;
+      }
+      if (typeof patch.deleteImageUrl === 'string' && Array.isArray(record.images)) {
+        const target = record.images.find((img) => img.url === patch.deleteImageUrl);
+        if (target && target.file) {
+          const fp = path.join(LESSONS_DIR, record.id, target.file);
+          if (fs.existsSync(fp)) fs.unlinkSync(fp);
+        }
+        record.images = record.images.filter((img) => img.url !== patch.deleteImageUrl);
+        if (record.coverImage === patch.deleteImageUrl) {
+          record.coverImage = record.images[0]?.url || null;
+        }
+      }
+      if (
+        typeof patch.lineIndex === 'number' &&
+        (patch.gender === 'male' || patch.gender === 'female') &&
+        record.lesson?.dialogue?.[patch.lineIndex]
+      ) {
+        record.lesson.dialogue[patch.lineIndex].gender = patch.gender;
+      }
+
+      saveLessonRecord(record);
+      return sendJson(res, 200, record);
+    }
+
+    // 7. 刪除單筆教材
+    if (lessonMatch && req.method === 'DELETE') {
+      const safe = sanitizeId(lessonMatch[1]);
+      if (!safe) return sendJson(res, 400, { error: '無效的教材 ID' });
+      const dir = path.join(LESSONS_DIR, safe);
+      if (fs.existsSync(dir)) {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+      const list = readIndex().filter((item) => item.id !== safe);
+      writeIndex(list);
+      return sendJson(res, 200, { ok: true, id: safe });
+    }
+
+    // 8. 日文教學情境對話生成（含男女角色標記＋自動存檔）
+    if (pathname === '/api/jp-lesson' && req.method === 'POST') {
+      const apiKey = getApiKey();
+      if (!apiKey) {
+        return sendJson(res, 400, { error: '尚未設定有效的 OPENAI_API_KEY。' });
+      }
+
+      const raw = await readRequestBody(req);
+      const {
+        scenario = '在東京拉麵店點餐並指定麵條硬度',
+        level = 'N4（初級生活）',
+        turns = 6,
+        style = 'photorealistic',
+        model = 'gpt-4o-mini',
+        save = true,
+      } = JSON.parse(raw || '{}');
+
+      const styleDesc = STYLE_PROMPTS[style] || STYLE_PROMPTS.photorealistic;
+
+      const systemPrompt = `你是一位專業的日語教材編寫老師與實景攝影導演。
+請根據使用者指定的情境、日語程度與對話句數，產出一份自然道地的日文教學情境對話，並撰寫一段「超擬真日本實景照片」的英文 Image Prompt。
+
+重要規則：
+1. 對話中必須自然安排一男一女兩位角色（或明確標記每位說話者的性別），同一位說話者在整段對話中的 gender 必須一致（只能是 "male" 或 "female"），以利後續分別使用男聲與女聲配音。
+2. image_prompt 必須是「真實攝影照片」描述，嚴禁出現 anime、Studio Ghibli、illustration、cartoon、manga、drawing 等字詞。
+3. 必須嚴格以合法 JSON 物件回傳，不要包含任何 Markdown 標記或額外說明：
+{
+  "title_ja": "情境日文標題",
+  "title_zh": "情境繁體中文標題",
+  "setting_zh": "1-2句繁體中文情境背景說明",
+  "dialogue": [
+    {
+      "speaker": "角色名稱（例如：店員、健太、美咲）",
+      "gender": "male 或 female",
+      "ja": "自然日文句子（含適當漢字）",
+      "reading": "整句對應的平假名／片假名讀音",
+      "romaji": "羅馬拼音",
+      "zh": "自然流暢的繁體中文翻譯"
+    }
+  ],
+  "vocab": [
+    {
+      "word": "重點單字或片語",
+      "reading": "假名讀音",
+      "meaning_zh": "繁體中文意思",
+      "note": "簡短用法提示"
+    }
+  ],
+  "grammar_tips": [
+    "1-2句實用的文法或日本文化禮儀提醒（繁體中文）"
+  ],
+  "image_prompt": "A detailed photorealistic English photography prompt describing the exact real-world Japanese scene, the male and female people matching the dialogue (realistic everyday Japanese appearance, natural expressions, authentic clothing, props, real Japanese setting). Must incorporate: ${styleDesc}. Strictly no text, no subtitles, no speech bubbles."
+}`;
+
+      const userPrompt = `情境：${scenario}
+日語程度：${level}
+對話總句數：${turns} 句
+重點單字數量：4 到 6 個
+請確保日文符合 ${level} 程度且非常道地，人物明確區分男／女角色（gender 填 male 或 female），並用繁體中文撰寫翻譯與解說。`;
+
+      const upstream = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model,
+          response_format: { type: 'json_object' },
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
+          ],
+          temperature: 0.75,
+        }),
+      });
+
+      const data = await upstream.json().catch(() => ({}));
+      if (!upstream.ok) {
+        return sendJson(res, upstream.status, {
+          error: data?.error?.message || `OpenAI API 錯誤 (${upstream.status})`,
+        });
+      }
+
+      const content = data.choices?.[0]?.message?.content || '{}';
+      let lesson;
+      try {
+        lesson = JSON.parse(content);
+      } catch {
+        return sendJson(res, 500, { error: '模型回傳的 JSON 格式解析失敗，請再試一次。' });
+      }
+
+      // 確保每句都有合法的 gender
+      if (Array.isArray(lesson.dialogue)) {
+        lesson.dialogue = lesson.dialogue.map((line, i) => ({
+          ...line,
+          gender: line.gender === 'male' || line.gender === 'female' ? line.gender : i % 2 === 0 ? 'female' : 'male',
+        }));
+      }
+
+      const record = {
+        id: makeLessonId(),
+        createdAt: new Date().toISOString(),
+        scenario,
+        level,
+        levelCode: normalizeLevelCode(level),
+        turns: Number(turns),
+        style,
+        textModel: data.model || model,
+        usage: data.usage || null,
+        favorite: false,
+        coverImage: null,
+        images: [],
+        lesson,
+      };
+
+      if (save) {
+        saveLessonRecord(record);
+      }
+
+      return sendJson(res, 200, {
+        record,
+        lesson,
+        usage: data.usage || null,
+        model: data.model || model,
+      });
+    }
+
+    // 9. 批次產生不重複的日文學習情境題目清單（供 N5/N4/N3 各 100 則批次任務使用）
+    if (pathname === '/api/batch/topics' && req.method === 'POST') {
+      const apiKey = getApiKey();
+      if (!apiKey) {
+        return sendJson(res, 400, { error: '尚未設定有效的 OPENAI_API_KEY。' });
+      }
+
+      const raw = await readRequestBody(req);
+      const { levelCode = 'N5', count = 10, model = 'gpt-4o-mini' } = JSON.parse(raw || '{}');
+      const existing = readIndex()
+        .filter((item) => item.levelCode === levelCode)
+        .map((item) => item.title_zh || item.scenario)
+        .filter(Boolean);
+
+      const safeCount = Math.min(50, Math.max(1, Number(count) || 10));
+
+      const sys = `你是資深日語課程規劃師。請為 ${levelCode} 程度設計 ${safeCount} 個「彼此完全不重複」且實用有趣的日本生活／旅遊／校園／職場對話情境描述（繁體中文，每則 15～35 字，具體描述地點、人物與要解決的事）。
+必須避開以下已經建立過的主題：
+${existing.slice(0, 120).join('、') || '（目前尚無）'}
+
+請嚴格回傳 JSON 格式：
+{ "topics": ["情境1", "情境2", ...] }`;
+
+      const upstream = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model,
+          response_format: { type: 'json_object' },
+          messages: [
+            { role: 'system', content: sys },
+            { role: 'user', content: `請產生 ${safeCount} 個不重複的 ${levelCode} 日語生活情境。` },
+          ],
+          temperature: 0.9,
+        }),
+      });
+
+      const data = await upstream.json().catch(() => ({}));
+      if (!upstream.ok) {
+        return sendJson(res, upstream.status, {
+          error: data?.error?.message || `OpenAI API 錯誤 (${upstream.status})`,
+        });
+      }
+
+      let parsed = {};
+      try {
+        parsed = JSON.parse(data.choices?.[0]?.message?.content || '{}');
+      } catch {}
+      const topics = Array.isArray(parsed.topics) ? parsed.topics.slice(0, safeCount) : [];
+      return sendJson(res, 200, { topics, levelCode, existingCount: existing.length });
+    }
+
+    // 10. 情境圖片生成（自動存進教材資料夾並支援多版本）
+    if (pathname === '/api/generate-image' && req.method === 'POST') {
+      const apiKey = getApiKey();
+      if (!apiKey) {
+        return sendJson(res, 400, { error: '尚未設定有效的 OPENAI_API_KEY。' });
+      }
+
+      const raw = await readRequestBody(req);
+      const {
+        lessonId = null,
+        prompt = '',
+        model = 'gpt-image-2',
+        size = '1536x1024',
+        quality = 'medium',
+      } = JSON.parse(raw || '{}');
+
+      if (!prompt.trim()) {
+        return sendJson(res, 400, { error: '生圖提示詞（prompt）不能為空' });
+      }
+
+      const body = { model, prompt: prompt.trim(), n: 1 };
+      let fileExt = 'webp';
+      if (model === 'dall-e-3') {
+        body.size = size === '1536x1024' ? '1792x1024' : size === '1024x1536' ? '1024x1792' : '1024x1024';
+        body.quality = quality === 'high' ? 'hd' : 'standard';
+        fileExt = 'png';
+      } else if (model === 'dall-e-2') {
+        body.size = '1024x1024';
+        fileExt = 'png';
+      } else {
+        body.size = size;
+        body.quality = ['low', 'medium', 'high'].includes(quality) ? quality : 'medium';
+        body.output_format = 'webp';
+        body.output_compression = 82;
+        fileExt = 'webp';
+      }
+
+      const upstream = await fetch('https://api.openai.com/v1/images/generations', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(body),
+      });
+
+      const data = await upstream.json().catch(() => ({}));
+      if (!upstream.ok) {
+        return sendJson(res, upstream.status, {
+          error: data?.error?.message || `Image API 錯誤 (${upstream.status})`,
+        });
+      }
+
+      const item = data.data?.[0];
+      if (!item) {
+        return sendJson(res, 500, { error: '未收到圖片資料' });
+      }
+
+      let imgBuffer = null;
+      if (item.b64_json) {
+        imgBuffer = Buffer.from(item.b64_json, 'base64');
+      } else if (item.url) {
+        const imgRes = await fetch(item.url);
+        if (imgRes.ok) {
+          imgBuffer = Buffer.from(await imgRes.arrayBuffer());
+        }
+      }
+
+      let savedImage = null;
+      let updatedRecord = null;
+      if (lessonId && imgBuffer) {
+        const record = loadLessonRecord(lessonId);
+        if (record) {
+          const dir = path.join(LESSONS_DIR, record.id);
+          fs.mkdirSync(dir, { recursive: true });
+          const nextNum = (record.images?.length || 0) + 1;
+          const fileName = `scene_${String(nextNum).padStart(2, '0')}_${Date.now()}.${fileExt}`;
+          fs.writeFileSync(path.join(dir, fileName), imgBuffer);
+
+          savedImage = {
+            file: fileName,
+            url: `/data/lessons/${record.id}/${fileName}`,
+            model,
+            size: body.size,
+            quality: body.quality || quality,
+            prompt: prompt.trim(),
+            createdAt: new Date().toISOString(),
+          };
+          record.images = Array.isArray(record.images) ? record.images : [];
+          record.images.push(savedImage);
+          record.coverImage = savedImage.url;
+          if (record.lesson) record.lesson.image_prompt = prompt.trim();
+          saveLessonRecord(record);
+          updatedRecord = record;
+        }
+      }
+
+      return sendJson(res, 200, {
+        b64_json: savedImage ? null : imgBuffer ? imgBuffer.toString('base64') : null,
+        url: savedImage ? savedImage.url : item.url || null,
+        savedImage,
+        record: updatedRecord,
+        usage: data.usage || null,
+        model,
+      });
+    }
+
+    // 11. 日文語音朗讀（區分男聲／女聲 + 本機 MP3 快取）
+    if (pathname === '/api/tts' && req.method === 'POST') {
+      const apiKey = getApiKey();
+      if (!apiKey) {
+        return sendJson(res, 400, { error: '尚未設定有效的 OPENAI_API_KEY。' });
+      }
+
+      const raw = await readRequestBody(req);
+      const {
+        text = '',
+        gender = 'female',
+        maleVoice = 'onyx',
+        femaleVoice = 'shimmer',
+        voice: explicitVoice = '',
+        model = 'gpt-4o-mini-tts',
+        lessonId = null,
+        lineIndex = null,
+      } = JSON.parse(raw || '{}');
+
+      if (!text.trim()) {
+        return sendJson(res, 400, { error: '朗讀文字不能為空' });
+      }
+
+      const chosenVoice = explicitVoice || (gender === 'male' ? maleVoice : femaleVoice);
+
+      // 檢查本機快取（以 lineIndex + voice + 文字雜湊命名，換性別或改台詞會自動重產）
+      let cacheFilePath = null;
+      if (lessonId && sanitizeId(lessonId) && typeof lineIndex === 'number') {
+        const audioDir = path.join(LESSONS_DIR, sanitizeId(lessonId), 'audio');
+        fs.mkdirSync(audioDir, { recursive: true });
+        const hash = crypto.createHash('md5').update(`${chosenVoice}:${text.trim()}`).digest('hex').slice(0, 8);
+        cacheFilePath = path.join(audioDir, `line_${String(lineIndex + 1).padStart(2, '0')}_${chosenVoice}_${hash}.mp3`);
+        if (fs.existsSync(cacheFilePath)) {
+          const cachedBuf = fs.readFileSync(cacheFilePath);
+          res.writeHead(200, {
+            'Content-Type': 'audio/mpeg',
+            'Content-Length': cachedBuf.length,
+            'X-TTS-Cache': 'HIT',
+            'X-TTS-Voice': chosenVoice,
+          });
+          res.end(cachedBuf);
+          return;
+        }
+      }
+
+      const body = {
+        model,
+        voice: chosenVoice,
+        input: text.trim(),
+        response_format: 'mp3',
+      };
+      if (model === 'gpt-4o-mini-tts') {
+        body.instructions =
+          gender === 'male'
+            ? 'Speak in clear, natural Japanese with a polite, friendly adult male voice at a learner-friendly pace.'
+            : 'Speak in clear, natural Japanese with a warm, bright adult female voice at a learner-friendly pace.';
+      }
+
+      const upstream = await fetch('https://api.openai.com/v1/audio/speech', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(body),
+      });
+
+      if (!upstream.ok) {
+        const errData = await upstream.json().catch(() => ({}));
+        return sendJson(res, upstream.status, {
+          error: errData?.error?.message || `TTS API 錯誤 (${upstream.status})`,
+        });
+      }
+
+      const buf = Buffer.from(await upstream.arrayBuffer());
+      if (cacheFilePath) {
+        try {
+          fs.writeFileSync(cacheFilePath, buf);
+        } catch {}
+      }
+
+      res.writeHead(200, {
+        'Content-Type': 'audio/mpeg',
+        'Content-Length': buf.length,
+        'X-TTS-Cache': 'MISS',
+        'X-TTS-Voice': chosenVoice,
+      });
+      res.end(buf);
+      return;
+    }
+
+    // 12. 本地 data/ 靜態檔服務（教材圖片與音檔）
+    if (pathname.startsWith('/data/')) {
+      const rel = pathname.slice('/data/'.length);
+      const filePath = path.join(DATA_DIR, path.normalize(rel));
+      if (!filePath.startsWith(DATA_DIR) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('Not Found');
+        return;
+      }
+      const ext = path.extname(filePath).toLowerCase();
+      res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
+      fs.createReadStream(filePath).pipe(res);
+      return;
+    }
+
+    // 13. 前端 public/ 靜態檔服務
+    const safePath = pathname === '/' ? '/index.html' : pathname;
+    const filePath = path.join(PUBLIC_DIR, path.normalize(safePath));
+    if (!filePath.startsWith(PUBLIC_DIR) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Not Found');
+      return;
+    }
+
+    const ext = path.extname(filePath).toLowerCase();
+    res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
+    fs.createReadStream(filePath).pipe(res);
+  } catch (err) {
+    console.error('[Server Error]', err);
+    if (!res.headersSent) {
+      sendJson(res, 500, { error: err.message || '伺服器內部錯誤' });
+    } else {
+      res.end();
+    }
+  }
+});
+
+server.listen(PORT, '127.0.0.1', () => {
+  const key = getApiKey();
+  console.log(`\n🚀 Polyglot Scene 已啟動：http://localhost:${PORT}`);
+  console.log(`📁 .env 路徑：${ENV_PATH}`);
+  console.log(`💾 教材存檔目錄：${LESSONS_DIR}`);
+  console.log(
+    key
+      ? `✅ 已偵測到 OPENAI_API_KEY (${maskKey(key)})`
+      : '⚠️  尚未設定有效的 OPENAI_API_KEY，請開啟 .env 填入你的金鑰（儲存後免重啟即可使用）'
+  );
+  console.log('');
+});

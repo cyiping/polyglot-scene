@@ -1,0 +1,130 @@
+{
+  "id": "20261229_101458_8bd1",
+  "createdAt": "2026-12-29T02:14:58.641Z",
+  "scenario": "在便利商店，學生向店員詢問最新的零食優惠。",
+  "level": "N5（入門基礎）",
+  "levelCode": "N5",
+  "turns": 6,
+  "style": "cinematic",
+  "textModel": "gpt-4o-mini-2024-07-18",
+  "usage": {
+    "prompt_tokens": 728,
+    "completion_tokens": 1091,
+    "total_tokens": 1819,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+    }
+  },
+  "favorite": false,
+  "coverImage": "/data/lessons/20261229_101458_8bd1/scene_01_1798510532545.webp",
+  "images": [
+    {
+      "file": "scene_01_1798510532545.webp",
+      "url": "/data/lessons/20261229_101458_8bd1/scene_01_1798510532545.webp",
+      "model": "gpt-image-2",
+      "size": "1536x1024",
+      "quality": "medium",
+      "prompt": "A detailed photorealistic English photography prompt describing a vibrant convenience store in Japan, with a male student casually dressed in a school uniform asking a female clerk about snacks. The male has a curious expression, while the female clerk smiles warmly, standing behind the counter filled with various snack products. The scene is lively with bright lighting, showcasing shelves stocked with colorful snack packages and drinks. The setting captures the essence of a typical Japanese convenience store with realistic everyday Japanese appearance, natural expressions, authentic clothing, props, and real-life people. Must incorporate: cinematic Japanese TV drama still photograph, shot on ARRI Alexa 35mm, realistic natural lighting with subtle shallow depth of field, authentic contemporary Japanese location and real-life people, true-to-life film grain and color grading, strictly live-action photo, NO anime, NO illustration, NO Studio Ghibli, NO text overlay. Strictly no text, no subtitles, no speech bubbles.",
+      "createdAt": "2026-12-29T02:15:32.546Z"
+    }
+  ],
+  "lesson": {
+    "title_ja": "コンビニでのお得なスナック",
+    "title_zh": "便利商店的零食優惠",
+    "setting_zh": "一名學生在便利商店內，向店員詢問最新的零食優惠。店員熱情地提供資訊。",
+    "dialogue": [
+      {
+        "speaker": "学生",
+        "gender": "male",
+        "ja": "こんにちは！新しいスナックはありますか？",
+        "reading": "こんにちは！あたらしいスナックはありますか？",
+        "romaji": "Konnichiwa! Atarashii sunakku wa arimasu ka?",
+        "zh": "你好！有新的零食嗎？"
+      },
+      {
+        "speaker": "店員",
+        "gender": "female",
+        "ja": "はい、今月のおすすめはポテトチップスです。",
+        "reading": "はい、こんげつのおすすめはポテトチップスです。",
+        "romaji": "Hai, kongetsu no osusume wa poteto chippusu desu.",
+        "zh": "是的，本月的推薦是薯片。"
+      },
+      {
+        "speaker": "学生",
+        "gender": "male",
+        "ja": "ポテトチップスは安いですか？",
+        "reading": "ポテトチップスはやすいですか？",
+        "romaji": "Poteto chippusu wa yasui desu ka?",
+        "zh": "薯片便宜嗎？"
+      },
+      {
+        "speaker": "店員",
+        "gender": "female",
+        "ja": "はい、特別価格で300円です。",
+        "reading": "はい、とくべつかかくで300えんです。",
+        "romaji": "Hai, tokubetsu kakaku de 300 en desu.",
+        "zh": "是的，特價300日元。"
+      },
+      {
+        "speaker": "学生",
+        "gender": "male",
+        "ja": "それはいいですね！一つください。",
+        "reading": "それはいいですね！ひとつください。",
+        "romaji": "Sore wa ii desu ne! Hitotsu kudasai.",
+        "zh": "那很好！請給我一個。"
+      },
+      {
+        "speaker": "店員",
+        "gender": "female",
+        "ja": "ありがとうございます！こちらです。",
+        "reading": "ありがとうございます！こちらです。",
+        "romaji": "Arigatou gozaimasu! Kochira desu.",
+        "zh": "謝謝！這是給你的。"
+      }
+    ],
+    "vocab": [
+      {
+        "word": "スナック",
+        "reading": "すなっく",
+        "meaning_zh": "零食",
+        "note": "常用於指小吃或零食"
+      },
+      {
+        "word": "ポテトチップス",
+        "reading": "ぽてとちっぷす",
+        "meaning_zh": "薯片",
+        "note": "一種受歡迎的零食"
+      },
+      {
+        "word": "安い",
+        "reading": "やすい",
+        "meaning_zh": "便宜",
+        "note": "常用於價格描述"
+      },
+      {
+        "word": "特別価格",
+        "reading": "とくべつかかく",
+        "meaning_zh": "特別價格",
+        "note": "指促銷或優惠價格"
+      },
+      {
+        "word": "ありがとうございます",
+        "reading": "ありがとうございます",
+        "meaning_zh": "謝謝",
+        "note": "常用於表達感謝"
+      }
+    ],
+    "grammar_tips": [
+      "在便利商店詢問時，使用「ありますか？」來詢問是否有某樣商品。",
+      "購買時可以用「ください」來表達想要某物的請求。"
+    ],
+    "image_prompt": "A detailed photorealistic English photography prompt describing a vibrant convenience store in Japan, with a male student casually dressed in a school uniform asking a female clerk about snacks. The male has a curious expression, while the female clerk smiles warmly, standing behind the counter filled with various snack products. The scene is lively with bright lighting, showcasing shelves stocked with colorful snack packages and drinks. The setting captures the essence of a typical Japanese convenience store with realistic everyday Japanese appearance, natural expressions, authentic clothing, props, and real-life people. Must incorporate: cinematic Japanese TV drama still photograph, shot on ARRI Alexa 35mm, realistic natural lighting with subtle shallow depth of field, authentic contemporary Japanese location and real-life people, true-to-life film grain and color grading, strictly live-action photo, NO anime, NO illustration, NO Studio Ghibli, NO text overlay. Strictly no text, no subtitles, no speech bubbles."
+  }
+}

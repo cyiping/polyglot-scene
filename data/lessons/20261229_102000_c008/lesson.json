@@ -1,0 +1,130 @@
+{
+  "id": "20261229_102000_c008",
+  "createdAt": "2026-12-29T02:20:00.443Z",
+  "scenario": "在車站，遊客詢問路人如何搭乘地鐵。",
+  "level": "N5（入門基礎）",
+  "levelCode": "N5",
+  "turns": 6,
+  "style": "cinematic",
+  "textModel": "gpt-4o-mini-2024-07-18",
+  "usage": {
+    "prompt_tokens": 728,
+    "completion_tokens": 926,
+    "total_tokens": 1654,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+    }
+  },
+  "favorite": false,
+  "coverImage": "/data/lessons/20261229_102000_c008/scene_01_1798510835103.webp",
+  "images": [
+    {
+      "file": "scene_01_1798510835103.webp",
+      "url": "/data/lessons/20261229_102000_c008/scene_01_1798510835103.webp",
+      "model": "gpt-image-2",
+      "size": "1536x1024",
+      "quality": "medium",
+      "prompt": "A detailed photorealistic image of a busy Japanese train station with a female tourist in casual clothing asking a male passerby for directions. The male is wearing a typical Japanese outfit, looking friendly and approachable. The background is filled with signs in Japanese, bustling crowds, and train information displays, captured in natural lighting to reflect an authentic atmosphere.",
+      "createdAt": "2026-12-29T02:20:35.103Z"
+    }
+  ],
+  "lesson": {
+    "title_ja": "駅での道案内",
+    "title_zh": "車站的指路",
+    "setting_zh": "在繁忙的車站，一位遊客向路人詢問搭乘地鐵的方式。路人熱心地提供幫助。",
+    "dialogue": [
+      {
+        "speaker": "遊客",
+        "gender": "female",
+        "ja": "すみません、地下鉄はどうやって行きますか？",
+        "reading": "すみません、ちかてつはどうやっていきますか？",
+        "romaji": "Sumimasen, chikatetsu wa douyatte ikimasu ka?",
+        "zh": "不好意思，請問地下鐵怎麼去？"
+      },
+      {
+        "speaker": "路人",
+        "gender": "male",
+        "ja": "あそこに行きますよ。",
+        "reading": "あそこにいきますよ。",
+        "romaji": "Asoko ni ikimasu yo.",
+        "zh": "就往那邊走。"
+      },
+      {
+        "speaker": "遊客",
+        "gender": "female",
+        "ja": "ありがとうございます。どの線ですか？",
+        "reading": "ありがとうございます。どのせんですか？",
+        "romaji": "Arigatou gozaimasu. Dono sen desu ka?",
+        "zh": "謝謝您，請問是搭哪一條線？"
+      },
+      {
+        "speaker": "路人",
+        "gender": "male",
+        "ja": "この青い線です。",
+        "reading": "このあおいせんです。",
+        "romaji": "Kono aoi sen desu.",
+        "zh": "是這條藍色的線。"
+      },
+      {
+        "speaker": "遊客",
+        "gender": "female",
+        "ja": "分かりました！",
+        "reading": "わかりました！",
+        "romaji": "Wakarimashita!",
+        "zh": "我明白了！"
+      },
+      {
+        "speaker": "路人",
+        "gender": "male",
+        "ja": "気をつけてください。",
+        "reading": "きをつけてください。",
+        "romaji": "Ki wo tsukete kudasai.",
+        "zh": "請小心。"
+      }
+    ],
+    "vocab": [
+      {
+        "word": "地下鉄",
+        "reading": "ちかてつ",
+        "meaning_zh": "地下鐵",
+        "note": "常用於詢問交通方式。"
+      },
+      {
+        "word": "線",
+        "reading": "せん",
+        "meaning_zh": "線（路線）",
+        "note": "通常用來指地鐵或火車的路線。"
+      },
+      {
+        "word": "行く",
+        "reading": "いく",
+        "meaning_zh": "去",
+        "note": "基本動詞，表示去某地。"
+      },
+      {
+        "word": "分かる",
+        "reading": "わかる",
+        "meaning_zh": "明白",
+        "note": "表示理解或明白的狀態。"
+      },
+      {
+        "word": "気をつける",
+        "reading": "きをつける",
+        "meaning_zh": "小心",
+        "note": "常用於提醒他人注意安全。"
+      }
+    ],
+    "grammar_tips": [
+      "在日常對話中，使用「すみません」開頭可以讓對方感受到你的客氣。",
+      "詢問方向時，常用的句型是「どうやって行きますか？」"
+    ],
+    "image_prompt": "A detailed photorealistic image of a busy Japanese train station with a female tourist in casual clothing asking a male passerby for directions. The male is wearing a typical Japanese outfit, looking friendly and approachable. The background is filled with signs in Japanese, bustling crowds, and train information displays, captured in natural lighting to reflect an authentic atmosphere."
+  }
+}

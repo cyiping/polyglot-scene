@@ -1,0 +1,135 @@
+{
+  "id": "20261229_101551_7c0e",
+  "createdAt": "2026-12-29T02:15:51.770Z",
+  "scenario": "在公園，朋友們討論週末的野餐計畫。",
+  "level": "N5（入門基礎）",
+  "levelCode": "N5",
+  "turns": 6,
+  "style": "cinematic",
+  "textModel": "gpt-4o-mini-2024-07-18",
+  "usage": {
+    "prompt_tokens": 727,
+    "completion_tokens": 1061,
+    "total_tokens": 1788,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+    }
+  },
+  "favorite": false,
+  "coverImage": "/data/lessons/20261229_101551_7c0e/scene_01_1798510586133.webp",
+  "images": [
+    {
+      "file": "scene_01_1798510586133.webp",
+      "url": "/data/lessons/20261229_101551_7c0e/scene_01_1798510586133.webp",
+      "model": "gpt-image-2",
+      "size": "1536x1024",
+      "quality": "medium",
+      "prompt": "A detailed photorealistic scene of a sunny day in a Japanese park, featuring a young man and woman discussing their picnic plans. The man, dressed in casual summer attire, holds a sandwich while the woman, wearing a light dress, gestures excitedly about making snacks. Behind them, trees and grass create a vibrant, inviting atmosphere typical of Japanese parks. The lighting is natural, capturing the warmth of the day, with subtle depth of field focusing on the two characters. Cinematic Japanese TV drama still photograph, shot on ARRI Alexa 35mm, realistic natural lighting, authentic contemporary Japanese location and real-life people.",
+      "createdAt": "2026-12-29T02:16:26.134Z"
+    }
+  ],
+  "lesson": {
+    "title_ja": "公園でのピクニック",
+    "title_zh": "公園裡的野餐",
+    "setting_zh": "朋友們在公園裡聚會，討論即將到來的週末野餐計畫。陽光明媚，氣氛輕鬆愉快。",
+    "dialogue": [
+      {
+        "speaker": "健太",
+        "gender": "male",
+        "ja": "週末にピクニックをしましょう！",
+        "reading": "しゅうまつにぴくにっくをしましょう！",
+        "romaji": "Shuumatsu ni pikunikku o shimashou!",
+        "zh": "我們週末去野餐吧！"
+      },
+      {
+        "speaker": "美咲",
+        "gender": "female",
+        "ja": "いいですね！何を持っていきますか？",
+        "reading": "いいですね！なにをもっていきますか？",
+        "romaji": "Ii desu ne! Nani o motte ikimasu ka?",
+        "zh": "好啊！我們要帶些什麼呢？"
+      },
+      {
+        "speaker": "健太",
+        "gender": "male",
+        "ja": "サンドイッチとジュースを持っていきます。",
+        "reading": "さんどいっちとじゅーすをもっていきます。",
+        "romaji": "Sandoicchi to juusu o motte ikimasu.",
+        "zh": "我會帶三明治和果汁。"
+      },
+      {
+        "speaker": "美咲",
+        "gender": "female",
+        "ja": "私はお菓子を作ります！",
+        "reading": "わたしはおかしをつくります！",
+        "romaji": "Watashi wa okashi o tsukurimasu!",
+        "zh": "我會做點心！"
+      },
+      {
+        "speaker": "健太",
+        "gender": "male",
+        "ja": "楽しみですね！",
+        "reading": "たのしみですね！",
+        "romaji": "Tanoshimi desu ne!",
+        "zh": "我很期待呢！"
+      },
+      {
+        "speaker": "美咲",
+        "gender": "female",
+        "ja": "はい、晴れるといいですね！",
+        "reading": "はい、はれるといいですね！",
+        "romaji": "Hai, hareru to ii desu ne!",
+        "zh": "是啊，希望天氣會晴朗！"
+      }
+    ],
+    "vocab": [
+      {
+        "word": "週末",
+        "reading": "しゅうまつ",
+        "meaning_zh": "週末",
+        "note": "指星期六和星期日"
+      },
+      {
+        "word": "ピクニック",
+        "reading": "ぴくにっく",
+        "meaning_zh": "野餐",
+        "note": "戶外進食的活動"
+      },
+      {
+        "word": "サンドイッチ",
+        "reading": "さんどいっち",
+        "meaning_zh": "三明治",
+        "note": "常見的野餐食物"
+      },
+      {
+        "word": "お菓子",
+        "reading": "おかし",
+        "meaning_zh": "點心",
+        "note": "可以是甜點或小吃"
+      },
+      {
+        "word": "楽しみ",
+        "reading": "たのしみ",
+        "meaning_zh": "期待",
+        "note": "對未來的活動感到高興"
+      },
+      {
+        "word": "晴れる",
+        "reading": "はれる",
+        "meaning_zh": "晴天",
+        "note": "天氣變得晴朗"
+      }
+    ],
+    "grammar_tips": [
+      "在日語中，當提到自己喜歡的活動時，可以使用「をします」來表示。比如「ピクニックをします」表示「去野餐」。"
+    ],
+    "image_prompt": "A detailed photorealistic scene of a sunny day in a Japanese park, featuring a young man and woman discussing their picnic plans. The man, dressed in casual summer attire, holds a sandwich while the woman, wearing a light dress, gestures excitedly about making snacks. Behind them, trees and grass create a vibrant, inviting atmosphere typical of Japanese parks. The lighting is natural, capturing the warmth of the day, with subtle depth of field focusing on the two characters. Cinematic Japanese TV drama still photograph, shot on ARRI Alexa 35mm, realistic natural lighting, authentic contemporary Japanese location and real-life people."
+  }
+}
