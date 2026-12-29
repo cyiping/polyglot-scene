@@ -2,23 +2,20 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { createTts, legacyVoices } = require('./lib/tts');
+const { VoiceError } = require('./lib/audio');
 
 const ROOT_DIR = __dirname;
 const ENV_PATH = path.join(ROOT_DIR, '.env');
 const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
-const DATA_DIR = path.join(ROOT_DIR, 'data');
-const LESSONS_DIR = path.join(DATA_DIR, 'lessons');
-const INDEX_PATH = path.join(DATA_DIR, 'index.json');
-
-fs.mkdirSync(LESSONS_DIR, { recursive: true });
 
 /**
  * 讀取並解析專案目錄下的 .env 檔案
  */
-function readEnvFile() {
+function readEnvFile(file = ENV_PATH) {
   const env = {};
-  if (!fs.existsSync(ENV_PATH)) return env;
-  const content = fs.readFileSync(ENV_PATH, 'utf8');
+  if (!fs.existsSync(file)) return env;
+  const content = fs.readFileSync(file, 'utf8');
   for (const rawLine of content.split(/\r?\n/)) {
     const line = rawLine.trim();
     if (!line || line.startsWith('#')) continue;
@@ -37,19 +34,13 @@ function readEnvFile() {
   return env;
 }
 
-function getApiKey() {
-  const fileEnv = readEnvFile();
-  const key = (fileEnv.OPENAI_API_KEY || process.env.OPENAI_API_KEY || '').trim();
+function readApiKey(projectEnv) {
+  const fileEnv = readEnvFile(projectEnv);
+  const key = (fileEnv.OPENAI_API_KEY || (!projectEnv && process.env.OPENAI_API_KEY) || '').trim();
   if (!key || key === 'sk-proj-your-api-key-here' || key === 'your_openai_api_key_here') {
     return '';
   }
   return key;
-}
-
-function maskKey(key) {
-  if (!key) return '';
-  if (key.length <= 12) return '***';
-  return `${key.slice(0, 7)}...${key.slice(-4)}`;
 }
 
 function sendJson(res, statusCode, data) {
@@ -59,6 +50,7 @@ function sendJson(res, statusCode, data) {
 
 function readRequestBody(req) {
   return new Promise((resolve, reject) => {
+    req.setEncoding('utf8');
     let body = '';
     req.on('data', (chunk) => {
       body += chunk;
@@ -91,98 +83,105 @@ function normalizeLevelCode(level = '') {
   return level || 'N4';
 }
 
-function readIndex() {
-  if (!fs.existsSync(INDEX_PATH)) return [];
-  try {
-    const arr = JSON.parse(fs.readFileSync(INDEX_PATH, 'utf8'));
-    return Array.isArray(arr) ? arr : [];
-  } catch {
-    return [];
+function lessonStore(DATA_DIR) {
+  const LESSONS_DIR = path.join(DATA_DIR, 'lessons');
+  const INDEX_PATH = path.join(DATA_DIR, 'index.json');
+
+  function readIndex() {
+    if (!fs.existsSync(INDEX_PATH)) return [];
+    try {
+      const arr = JSON.parse(fs.readFileSync(INDEX_PATH, 'utf8'));
+      return Array.isArray(arr) ? arr : [];
+    } catch {
+      return [];
+    }
   }
-}
 
-function writeIndex(list) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(INDEX_PATH, JSON.stringify(list, null, 2), 'utf8');
-}
-
-function buildLessonMarkdown(record) {
-  const l = record.lesson || {};
-  const lines = [
-    `# ${l.title_ja || ''}（${l.title_zh || ''}）`,
-    '',
-    `- 編號：${record.id}`,
-    `- 程度：${record.levelCode}（${record.level}）`,
-    `- 建立時間：${record.createdAt}`,
-    `- 情境：${record.scenario || ''}`,
-    '',
-    `> ${l.setting_zh || ''}`,
-    '',
-    '## 情境對話',
-    '',
-  ];
-  (l.dialogue || []).forEach((d, idx) => {
-    const g = d.gender === 'male' ? '男' : '女';
-    lines.push(`${idx + 1}. **${d.speaker}（${g}）**：${d.ja}`);
-    if (d.reading) lines.push(`   - 讀音：${d.reading}`);
-    if (d.romaji) lines.push(`   - 羅馬音：${d.romaji}`);
-    if (d.zh) lines.push(`   - 中文：${d.zh}`);
-    lines.push('');
-  });
-  lines.push('## 重點單字', '');
-  (l.vocab || []).forEach((v) => {
-    lines.push(`- **${v.word}**（${v.reading}）：${v.meaning_zh}${v.note ? ` — ${v.note}` : ''}`);
-  });
-  lines.push('', '## 文法與文化提醒', '');
-  (l.grammar_tips || []).forEach((t) => lines.push(`- ${t}`));
-  lines.push('', '## Image Prompt', '', '```text', l.image_prompt || '', '```', '');
-  return lines.join('\n');
-}
-
-function saveLessonRecord(record) {
-  const dir = path.join(LESSONS_DIR, record.id);
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'lesson.json'), JSON.stringify(record, null, 2), 'utf8');
-  fs.writeFileSync(path.join(dir, 'lesson.md'), buildLessonMarkdown(record), 'utf8');
-
-  const list = readIndex();
-  const cover = record.coverImage || (record.images && record.images[0]?.url) || null;
-  const entry = {
-    id: record.id,
-    createdAt: record.createdAt,
-    title_ja: record.lesson?.title_ja || '',
-    title_zh: record.lesson?.title_zh || '',
-    scenario: record.scenario || '',
-    level: record.level || '',
-    levelCode: record.levelCode || normalizeLevelCode(record.level),
-    style: record.style || 'photorealistic',
-    coverImage: cover,
-    imageCount: (record.images || []).length,
-    favorite: Boolean(record.favorite),
-    textModel: record.textModel || '',
-    totalTokens: record.usage?.total_tokens || 0,
-  };
-
-  const idx = list.findIndex((item) => item.id === record.id);
-  if (idx >= 0) {
-    list[idx] = entry;
-  } else {
-    list.unshift(entry);
+  function writeIndex(list) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(INDEX_PATH, JSON.stringify(list, null, 2), 'utf8');
   }
-  writeIndex(list);
-  return entry;
-}
 
-function loadLessonRecord(id) {
-  const safe = sanitizeId(id);
-  if (!safe) return null;
-  const file = path.join(LESSONS_DIR, safe, 'lesson.json');
-  if (!fs.existsSync(file)) return null;
-  try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
-  } catch {
-    return null;
+  function buildLessonMarkdown(record) {
+    const l = record.lesson || {};
+    const lines = [
+      `# ${l.title_ja || ''}（${l.title_zh || ''}）`,
+      '',
+      `- 編號：${record.id}`,
+      `- 程度：${record.levelCode}（${record.level}）`,
+      `- 建立時間：${record.createdAt}`,
+      `- 情境：${record.scenario || ''}`,
+      '',
+      `> ${l.setting_zh || ''}`,
+      '',
+      '## 情境對話',
+      '',
+    ];
+    (l.dialogue || []).forEach((d, idx) => {
+      const g = d.gender === 'male' ? '男' : '女';
+      lines.push(`${idx + 1}. **${d.speaker}（${g}）**：${d.ja}`);
+      if (d.reading) lines.push(`   - 讀音：${d.reading}`);
+      if (d.romaji) lines.push(`   - 羅馬音：${d.romaji}`);
+      if (d.zh) lines.push(`   - 中文：${d.zh}`);
+      lines.push('');
+    });
+    lines.push('## 重點單字', '');
+    (l.vocab || []).forEach((v) => {
+      lines.push(`- **${v.word}**（${v.reading}）：${v.meaning_zh}${v.note ? ` — ${v.note}` : ''}`);
+    });
+    lines.push('', '## 文法與文化提醒', '');
+    (l.grammar_tips || []).forEach((t) => lines.push(`- ${t}`));
+    lines.push('', '## Image Prompt', '', '```text', l.image_prompt || '', '```', '');
+    return lines.join('\n');
   }
+
+  function saveLessonRecord(record) {
+    const dir = path.join(LESSONS_DIR, record.id);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'lesson.json'), JSON.stringify(record, null, 2), 'utf8');
+    fs.writeFileSync(path.join(dir, 'lesson.md'), buildLessonMarkdown(record), 'utf8');
+
+    const list = readIndex();
+    const cover = record.coverImage || (record.images && record.images[0]?.url) || null;
+    const entry = {
+      id: record.id,
+      createdAt: record.createdAt,
+      title_ja: record.lesson?.title_ja || '',
+      title_zh: record.lesson?.title_zh || '',
+      scenario: record.scenario || '',
+      level: record.level || '',
+      levelCode: record.levelCode || normalizeLevelCode(record.level),
+      style: record.style || 'photorealistic',
+      coverImage: cover,
+      imageCount: (record.images || []).length,
+      favorite: Boolean(record.favorite),
+      textModel: record.textModel || '',
+      totalTokens: record.usage?.total_tokens || 0,
+    };
+
+    const idx = list.findIndex((item) => item.id === record.id);
+    if (idx >= 0) {
+      list[idx] = entry;
+    } else {
+      list.unshift(entry);
+    }
+    writeIndex(list);
+    return entry;
+  }
+
+  function loadLessonRecord(id) {
+    const safe = sanitizeId(id);
+    if (!safe) return null;
+    const file = path.join(LESSONS_DIR, safe, 'lesson.json');
+    if (!fs.existsSync(file)) return null;
+    try {
+      return JSON.parse(fs.readFileSync(file, 'utf8'));
+    } catch {
+      return null;
+    }
+  }
+
+  return { DATA_DIR, LESSONS_DIR, readIndex, writeIndex, loadLessonRecord, saveLessonRecord };
 }
 
 const MIME_TYPES = {
@@ -195,13 +194,10 @@ const MIME_TYPES = {
   '.jpg': 'image/jpeg',
   '.webp': 'image/webp',
   '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
   '.md': 'text/markdown; charset=utf-8',
 };
 
-const initialEnv = readEnvFile();
-const PORT = Number(initialEnv.PORT || process.env.PORT || 3000);
-
-// 全擬真日景攝影風格（完全排除動漫與吉卜力）
 const STYLE_PROMPTS = {
   photorealistic:
     'ultra-photorealistic candid photograph taken in real modern Japan, shot on Sony A7R V 35mm f/2.0 lens, natural ambient lighting, authentic Japanese everyday clothing and natural facial expressions, realistic skin texture, real Japanese interior or street background, strictly photographic realism, NO anime, NO cartoon, NO illustration, NO Studio Ghibli, NO painting, NO text overlay, NO speech bubbles',
@@ -213,8 +209,17 @@ const STYLE_PROMPTS = {
     'photorealistic natural-light lifestyle interior photography in Japan, warm inviting realistic lighting inside an authentic Japanese shop, cafe, restaurant, or hotel, crisp DSLR photo detail, real people having a natural conversation, strictly photorealistic, NO anime, NO illustration, NO Studio Ghibli, NO text overlay',
 };
 
-const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url, `http://localhost:${PORT}`);
+function createApp({ dataDir = path.join(ROOT_DIR, 'data'), projectEnv,
+                     getApiKey = () => readApiKey(projectEnv), fetch = globalThis.fetch, liveOptions, decoder } = {}) {
+  const store = lessonStore(dataDir);
+  const tts = createTts({ dataDir, loadLessonRecord: store.loadLessonRecord, getApiKey, fetch, liveOptions, decoder });
+  const app = { ...store, getApiKey, fetch, tts };
+  return { tts, server: http.createServer((req, res) => handle(req, res, app)) };
+}
+
+async function handle(req, res, app) {
+  const { DATA_DIR, LESSONS_DIR, readIndex, writeIndex, loadLessonRecord, saveLessonRecord, getApiKey, fetch, tts } = app;
+  const url = new URL(req.url, 'http://localhost');
   const pathname = url.pathname;
 
   try {
@@ -223,8 +228,6 @@ const server = http.createServer(async (req, res) => {
       const apiKey = getApiKey();
       return sendJson(res, 200, {
         configured: Boolean(apiKey),
-        maskedKey: maskKey(apiKey),
-        envExists: fs.existsSync(ENV_PATH),
       });
     }
 
@@ -244,13 +247,13 @@ const server = http.createServer(async (req, res) => {
       const data = await upstream.json().catch(() => ({}));
       if (!upstream.ok) {
         return sendJson(res, upstream.status, {
-          error: data?.error?.message || `OpenAI API 錯誤 (${upstream.status})`,
+          error: `OpenAI API 錯誤 (${upstream.status})`,
         });
       }
 
       const allIds = (data.data || []).map((m) => m.id).sort();
       const models = allIds.filter(
-        (id) => /^(gpt-|o[1-9]|chatgpt-)/.test(id) && !/image|audio|tts|transcribe|realtime/i.test(id)
+        (id) => /^(gpt-|o[1-9]|chatgpt-)/.test(id) && !/image|audio|tts|transcribe|realtime|live/i.test(id)
       );
       const imageModels = allIds.filter((id) => /image|dall-e/i.test(id));
 
@@ -290,9 +293,9 @@ const server = http.createServer(async (req, res) => {
       });
 
       if (!upstream.ok) {
-        const errData = await upstream.json().catch(() => ({}));
+        await upstream.body?.cancel();
         return sendJson(res, upstream.status, {
-          error: errData?.error?.message || `OpenAI API 錯誤 (${upstream.status})`,
+          error: `OpenAI API 錯誤 (${upstream.status})`,
         });
       }
 
@@ -333,16 +336,17 @@ const server = http.createServer(async (req, res) => {
     if (lessonMatch && req.method === 'GET') {
       const record = loadLessonRecord(lessonMatch[1]);
       if (!record) return sendJson(res, 404, { error: '找不到此教材' });
-      return sendJson(res, 200, record);
+      return sendJson(res, 200, { ...record, legacyVoices: legacyVoices(LESSONS_DIR, record) });
     }
 
     // 6. 更新單筆教材（收藏、更換封面圖、更新角色性別、更新 Prompt 等）
     if (lessonMatch && req.method === 'PATCH') {
+      const patch = JSON.parse(await readRequestBody(req) || '{}');
       const record = loadLessonRecord(lessonMatch[1]);
       if (!record) return sendJson(res, 404, { error: '找不到此教材' });
-
-      const raw = await readRequestBody(req);
-      const patch = JSON.parse(raw || '{}');
+      if (patch.expectedText !== undefined && record.lesson?.dialogue?.[patch.lineIndex]?.ja !== patch.expectedText) {
+        return sendJson(res, 409, { error: '教材已變更，請重新開啟。' });
+      }
 
       if (typeof patch.favorite === 'boolean') record.favorite = patch.favorite;
       if (typeof patch.coverImage === 'string') record.coverImage = patch.coverImage;
@@ -465,7 +469,7 @@ const server = http.createServer(async (req, res) => {
       const data = await upstream.json().catch(() => ({}));
       if (!upstream.ok) {
         return sendJson(res, upstream.status, {
-          error: data?.error?.message || `OpenAI API 錯誤 (${upstream.status})`,
+          error: `OpenAI API 錯誤 (${upstream.status})`,
         });
       }
 
@@ -556,7 +560,7 @@ ${existing.slice(0, 120).join('、') || '（目前尚無）'}
       const data = await upstream.json().catch(() => ({}));
       if (!upstream.ok) {
         return sendJson(res, upstream.status, {
-          error: data?.error?.message || `OpenAI API 錯誤 (${upstream.status})`,
+          error: `OpenAI API 錯誤 (${upstream.status})`,
         });
       }
 
@@ -617,7 +621,7 @@ ${existing.slice(0, 120).join('、') || '（目前尚無）'}
       const data = await upstream.json().catch(() => ({}));
       if (!upstream.ok) {
         return sendJson(res, upstream.status, {
-          error: data?.error?.message || `Image API 錯誤 (${upstream.status})`,
+          error: `Image API 錯誤 (${upstream.status})`,
         });
       }
 
@@ -675,102 +679,40 @@ ${existing.slice(0, 120).join('、') || '（目前尚無）'}
       });
     }
 
-    // 11. 日文語音朗讀（區分男聲／女聲 + 本機 MP3 快取）
+    // 11. Playback never generates. Only an explicit, unique intent may reach a provider.
     if (pathname === '/api/tts' && req.method === 'POST') {
-      const apiKey = getApiKey();
-      if (!apiKey) {
-        return sendJson(res, 400, { error: '尚未設定有效的 OPENAI_API_KEY。' });
+      if (!/^application\/json(?:;|$)/i.test(req.headers['content-type'] || '') ||
+          (req.headers.origin && req.headers.origin !== 'http://' + req.headers.host)) {
+        return sendJson(res, 403, { error: '請從本機頁面以 JSON 送出配音要求。' });
       }
-
-      const raw = await readRequestBody(req);
-      const {
-        text = '',
-        gender = 'female',
-        maleVoice = 'onyx',
-        femaleVoice = 'shimmer',
-        voice: explicitVoice = '',
-        model = 'gpt-4o-mini-tts',
-        lessonId = null,
-        lineIndex = null,
-      } = JSON.parse(raw || '{}');
-
-      if (!text.trim()) {
-        return sendJson(res, 400, { error: '朗讀文字不能為空' });
-      }
-
-      const chosenVoice = explicitVoice || (gender === 'male' ? maleVoice : femaleVoice);
-
-      // 檢查本機快取（以 lineIndex + voice + 文字雜湊命名，換性別或改台詞會自動重產）
-      let cacheFilePath = null;
-      if (lessonId && sanitizeId(lessonId) && typeof lineIndex === 'number') {
-        const audioDir = path.join(LESSONS_DIR, sanitizeId(lessonId), 'audio');
-        fs.mkdirSync(audioDir, { recursive: true });
-        const hash = crypto.createHash('md5').update(`${chosenVoice}:${text.trim()}`).digest('hex').slice(0, 8);
-        cacheFilePath = path.join(audioDir, `line_${String(lineIndex + 1).padStart(2, '0')}_${chosenVoice}_${hash}.mp3`);
-        if (fs.existsSync(cacheFilePath)) {
-          const cachedBuf = fs.readFileSync(cacheFilePath);
-          res.writeHead(200, {
-            'Content-Type': 'audio/mpeg',
-            'Content-Length': cachedBuf.length,
-            'X-TTS-Cache': 'HIT',
-            'X-TTS-Voice': chosenVoice,
-          });
-          res.end(cachedBuf);
-          return;
-        }
-      }
-
-      const body = {
-        model,
-        voice: chosenVoice,
-        input: text.trim(),
-        response_format: 'mp3',
-      };
-      if (model === 'gpt-4o-mini-tts') {
-        body.instructions =
-          gender === 'male'
-            ? 'Speak in clear, natural Japanese with a polite, friendly adult male voice at a learner-friendly pace.'
-            : 'Speak in clear, natural Japanese with a warm, bright adult female voice at a learner-friendly pace.';
-      }
-
-      const upstream = await fetch('https://api.openai.com/v1/audio/speech', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(body),
-      });
-
-      if (!upstream.ok) {
-        const errData = await upstream.json().catch(() => ({}));
-        return sendJson(res, upstream.status, {
-          error: errData?.error?.message || `TTS API 錯誤 (${upstream.status})`,
+      const controller = new AbortController();
+      const cancel = () => { if (!res.writableEnded) controller.abort(); };
+      res.once('close', cancel);
+      try {
+        const body = JSON.parse(await readRequestBody(req));
+        const audio = await tts(body, controller.signal);
+        if (res.destroyed) return;
+        res.writeHead(200, {
+          'Content-Type': audio.mime, 'Content-Length': audio.buf.length,
+          'Cache-Control': 'no-store', 'X-TTS-Cache': audio.cache, 'X-TTS-Voice': audio.voice,
+          'X-TTS-Provider': audio.provider, 'X-TTS-Model': audio.model,
         });
+        return res.end(audio.buf);
+      } catch (err) {
+        if (res.destroyed) return;
+        if (err instanceof VoiceError) return sendJson(res, err.status, { error: err.message, code: err.code });
+        return sendJson(res, 400, { error: '配音請求格式不符。' });
+      } finally {
+        res.off('close', cancel);
       }
-
-      const buf = Buffer.from(await upstream.arrayBuffer());
-      if (cacheFilePath) {
-        try {
-          fs.writeFileSync(cacheFilePath, buf);
-        } catch {}
-      }
-
-      res.writeHead(200, {
-        'Content-Type': 'audio/mpeg',
-        'Content-Length': buf.length,
-        'X-TTS-Cache': 'MISS',
-        'X-TTS-Voice': chosenVoice,
-      });
-      res.end(buf);
-      return;
     }
 
     // 12. 本地 data/ 靜態檔服務（教材圖片與音檔）
     if (pathname.startsWith('/data/')) {
       const rel = pathname.slice('/data/'.length);
       const filePath = path.join(DATA_DIR, path.normalize(rel));
-      if (!filePath.startsWith(DATA_DIR) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+      if (!filePath.startsWith(DATA_DIR + path.sep) || filePath.includes('.voice-requests') ||
+          filePath.endsWith('.part') || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
         res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
         res.end('Not Found');
         return;
@@ -794,24 +736,22 @@ ${existing.slice(0, 120).join('、') || '（目前尚無）'}
     res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
     fs.createReadStream(filePath).pipe(res);
   } catch (err) {
-    console.error('[Server Error]', err);
     if (!res.headersSent) {
-      sendJson(res, 500, { error: err.message || '伺服器內部錯誤' });
+      sendJson(res, 500, { error: '伺服器內部錯誤' });
     } else {
       res.end();
     }
   }
-});
+}
 
-server.listen(PORT, '127.0.0.1', () => {
-  const key = getApiKey();
-  console.log(`\n🚀 Polyglot Scene 已啟動：http://localhost:${PORT}`);
-  console.log(`📁 .env 路徑：${ENV_PATH}`);
-  console.log(`💾 教材存檔目錄：${LESSONS_DIR}`);
-  console.log(
-    key
-      ? `✅ 已偵測到 OPENAI_API_KEY (${maskKey(key)})`
-      : '⚠️  尚未設定有效的 OPENAI_API_KEY，請開啟 .env 填入你的金鑰（儲存後免重啟即可使用）'
-  );
-  console.log('');
-});
+module.exports = { createApp };
+
+if (require.main === module) {
+  const PORT = Number(readEnvFile().PORT || process.env.PORT || 3000);
+  const { server } = createApp();
+  server.listen(PORT, '127.0.0.1', () => {
+    console.log('🚀 Polyglot Scene 已啟動：http://localhost:' + PORT);
+    console.log('💾 教材存檔目錄：' + path.join(ROOT_DIR, 'data', 'lessons'));
+    console.log(readApiKey() ? '✅ 已設定 API 金鑰' : '⚠️  尚未設定有效的 API 金鑰，可離線播放已存錄音。');
+  });
+}

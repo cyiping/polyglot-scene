@@ -1,6 +1,6 @@
 # Polyglot Scene
 
-**多語擬真實景對話與語音教材生成工坊**（零第三方套件依賴，純 Node.js 內建模組運行）。
+**多語擬真實景對話與語音教材生成工坊**（不需安裝 npm 套件）。
 
 結合 OpenAI 對話模型、超擬真實景攝影生圖（WebP 壓縮）與男女聲自然語音合成（TTS 本機快取），讓你在本機快速建立、管理並反覆練習屬於自己的外語實景對話教材庫。
 
@@ -9,7 +9,7 @@
 ## 核心功能
 
 * **擬真情境對話＋實景生圖**：自動生成自然道地的分級對話、讀音／羅馬拼音、中文翻譯、重點單字與文化小提醒，並搭配超擬真實景攝影（直接輸出 WebP 格式，單張僅約 130～200 KB）。
-* **男女聲自動配音＋本機 MP3 快取**：自動區分角色性別並配置男／女聲（可單句點擊切換），首次播放後自動存於本機 `audio/`，重播零延遲、零額外費用。
+* **日語預設女聲 Harema、男聲 Shida**，可切換角色或手選其他音色。單句和連播只用本機錄音。需要新錄音時，按「補配本句」或「補配全篇缺音」確認費用。詳見[配音操作與驗證](VOICE.md)。
 * **全篇對話連播＋自動捲動**：播放時頂部標題與左側情境照固定不動，右側對話區自動平滑捲動至正在朗讀的句子。
 * **本機教材庫與多圖比較**：所有教材自動存於 `data/lessons/`，支援關鍵字搜尋、程度篩選、收藏、多版本圖片縮圖切換與 Markdown 匯出。
 * **批次建庫工具**：自動規劃不重複的生活情境主題，批次生成大量分級教材並即時存檔，可隨時安全暫停。
@@ -24,7 +24,8 @@
 ### 1. 環境需求
 
 * **Node.js 18 以上**（建議安裝官方 LTS 版本：[https://nodejs.org/](https://nodejs.org/)）
-* 一組有效的 **OpenAI API Key**（可於 [platform.openai.com/api-keys](https://platform.openai.com/api-keys) 建立）
+* 播放已存錄音可離線使用。生成新內容須有有效的 **OpenAI API Key**，日語預設音色另需 GPT-Live 使用權限。
+* 播放舊 MP3 或手選傳統語音生成時，伺服器須能執行本機 FFmpeg 驗證音訊。Live 與已驗證的 WAV 快取可直接以 Node.js 處理。
 
 可開啟終端機輸入以下指令確認 Node.js 已安裝：
 
@@ -69,9 +70,8 @@ npm start
 
 ```text
 🚀 Polyglot Scene 已啟動：http://localhost:3000
-📁 .env 路徑：...\polyglot-scene\.env
 💾 教材存檔目錄：...\polyglot-scene\data\lessons
-✅ 已偵測到 OPENAI_API_KEY (sk-proj...xxxx)
+✅ 已設定 API 金鑰
 ```
 
 接著打開瀏覽器前往 **[http://localhost:3000](http://localhost:3000)** 即可開始使用。
@@ -87,31 +87,31 @@ npm start
 ```text
 polyglot-scene/
 ├── server.js          # 本機 Node.js 後端伺服器（負責安全讀取 .env 與轉發 OpenAI API）
+├── lib/               # Live 會話、語音驗證與本機快取
 ├── public/
+│   ├── narration.js   # 播放與付費補配
 │   └── index.html     # 前端網頁介面（情境生成、教材庫、批次建庫、一般對話）
 ├── start.bat          # Windows 一鍵啟動腳本
 ├── .env               # 你的 API Key 設定（不會被 Git 追蹤）
 ├── .env.example       # 環境變數範本
 ├── package.json       # 專案設定
-└── data/              # 自動生成的本機教材資料（預設不納入 Git）
+└── data/              # 本機教材資料（部分歷史資料已納入 Git）
     ├── index.json     # 輕量教材索引清單
     └── lessons/
         └── <lesson-id>/
             ├── lesson.json     # 完整結構化教材（對話、單字、文法、Prompt、用量）
             ├── lesson.md       # 可直接閱讀／貼到 Notion 或 Obsidian 的 Markdown 檔
             ├── scene_*.webp    # 擬真實景情境照（WebP 壓縮格式）
-            └── audio/          # 男女聲 TTS 朗讀 MP3 本機快取
-                └── line_01_*.mp3
+            └── audio/
+                ├── line_01_*.mp3   # 舊版錄音，需明確選播
+                └── v2/             # 已驗證的 WAV
 ```
 
 ---
 
-## 備份與上傳 GitHub 說明
+## 備份教材
 
-* **預設安全設定**：`.gitignore` 預設忽略 `.env` 與 `data/`，所以 `git push` 只會上傳程式碼，不會外洩金鑰或推入大量媒體檔。
-* **如果想連同教材一起備份到 GitHub**：
-  * 因為情境圖已採用 WebP 壓縮（每張約 130～200 KB），即使累積 **300 則完整教材（含圖與男女配音）** 總容量也僅約 **130 MB**，遠低於 GitHub 1 GB 建議上限。
-  * 若要將教材納入版控，只需刪除 `.gitignore` 中的 `data/` 這一行（**切記保留 `.env` 不要刪**）。
+新語音快取、配音請求紀錄與本機設定已列入忽略清單。歷史教材仍可能受 Git 追蹤。提交前請確認變更清單，私人教材與金鑰請留在本機。
 
 ---
 
