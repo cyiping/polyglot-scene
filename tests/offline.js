@@ -10,10 +10,11 @@ const assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '..');
 const host = '127.0.0.1';
 const prefix = '.pm42-test-';
+const temp = fs.realpathSync(require('node:os').tmpdir());
 
 if (require.main === module && process.send) {
   // 只對隔離副本攔截 fetch。未列出的目的地或重新導向一律拒絕。
-  assert.equal(path.dirname(process.cwd()), root);
+  assert.equal(fs.realpathSync(process.cwd()), temp);
   assert.ok(path.basename(process.cwd()).startsWith(prefix));
   const port = Number(process.argv[2]);
   assert.ok(Number.isInteger(port) && port > 0);
@@ -86,7 +87,7 @@ async function stop(child) {
 }
 
 async function sandbox(t) {
-  const dir = fs.mkdtempSync(path.join(root, prefix));
+  const dir = fs.mkdtempSync(path.join(temp, prefix));
   const downloads = path.join(dir, 'downloads');
   // A separate browser home keeps Chromium's default profile distinct from
   // both the app sandbox and the profile explicitly used for this run.
@@ -132,7 +133,7 @@ async function sandbox(t) {
     fake.closeAllConnections();
     fake.close();
     const resolved = fs.realpathSync(dir);
-    assert.equal(path.dirname(resolved), fs.realpathSync(root));
+    assert.equal(path.dirname(resolved), temp);
     assert.equal(path.basename(resolved), path.basename(dir));
     assert.ok(path.basename(resolved).startsWith(prefix));
     // 等候瀏覽器子程序放開 Windows 快取檔，最終若仍無法清理就讓測試失敗。
@@ -148,6 +149,7 @@ async function sandbox(t) {
   fs.mkdirSync(path.join(dir, 'public'));
   fs.mkdirSync(path.join(dir, 'lib'));
   for (const file of ['server.js', 'public/index.html', 'public/narration.js',
+                      'public/speakers.js', 'public/speaker-editor.js',
                       'lib/tts.js', 'lib/audio.js', 'lib/live.js', 'lib/live-socket.js']) {
     fs.copyFileSync(path.join(root, file), path.join(dir, file));
   }
@@ -236,6 +238,7 @@ async function sandbox(t) {
       await wait('location.href === "about:blank"');
       await send('Page.navigate', { url: base + '/' });
       await wait('document.readyState === "complete" && document.getElementById("keyBadge")?.classList.contains("ok")');
+      await run('speakerEditor.ready');
     }
     async function download() {
       const seen = fs.readdirSync(downloads);

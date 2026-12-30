@@ -72,4 +72,13 @@ function sample(code, turns) {
   };
 }
 
-module.exports = { sample, scenario };
+// New lessons have explicit IDs. Legacy fixtures above exercise old file reads.
+function pairedSample(code, turns) {
+  const lesson = sample(code, turns);
+  lesson.dialogue = lesson.dialogue.map(({ ja, reading, romaji, zh }, i) => ({
+    speakerId: i % 2 ? 'B' : 'A', speaker: i % 2 ? '葵' : '悠', ja, reading, romaji, zh,
+  }));
+  return lesson;
+}
+
+module.exports = { sample, pairedSample, scenario };

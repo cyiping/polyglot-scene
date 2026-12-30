@@ -6,8 +6,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { fixture, save, legacyPath, mp3, caption, delta, tone } = require('./support');
-const { browser } = require('./browser');
-const { sample } = require('../tests/fixtures');
+const { browser, watchPlayer } = require('./browser');
+const { pairedSample: sample } = require('../tests/fixtures');
 
 const hash = (...parts) => parts.reduce((h, p) => h.update(p), createHash('sha256')).digest('hex');
 
@@ -25,26 +25,6 @@ function recording(dir, id, text, gender, voice) {
   const bytes = fs.readFileSync(path.join(folder, files[0]));
   assert.equal(files[0], key + '.' + hash(key, bytes) + '.wav');
   return { key, sha: hash(bytes) };
-}
-
-function watchPlayer() {
-  const make = URL.createObjectURL;
-  const del = URL.revokeObjectURL;
-  const play = HTMLMediaElement.prototype.play;
-  const blobs = new Map();
-  window.playedHashes = [];
-  URL.createObjectURL = b => {
-    const url = make(b);
-    blobs.set(url, b);
-    return url;
-  };
-  URL.revokeObjectURL = url => { blobs.delete(url); del(url); };
-  HTMLMediaElement.prototype.play = async function () {
-    const data = await blobs.get(this.src).arrayBuffer();
-    const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', data));
-    playedHashes.push(Array.from(bytes, x => x.toString(16).padStart(2, '0')).join(''));
-    return play.call(this);
-  };
 }
 
 test('old Japanese settings, legacy MP3, current Live and explicit onyx/shimmer stay separate', async t => {
@@ -80,7 +60,7 @@ test('old Japanese settings, legacy MP3, current Live and explicit onyx/shimmer 
   await run('(' + watchPlayer.toString() + ')()');
   await run("openLessonById('old')");
   const tags = () => run("Array.from(document.querySelectorAll('.gender-btn'), b=>b.textContent)");
-  assert.deepEqual(await tags(), ['👨 男聲 · Shida', '👩 女聲 · Harema']);
+  assert.deepEqual(await tags(), ['查找 男聲 · Shida', '查找 女聲 · Harema']);
   assert.deepEqual(await run("Array.from(document.querySelectorAll('.legacy-btn'), b=>b.textContent)"),
     ['舊錄音 · onyx', '舊錄音 · shimmer']);
   await run("press('#btnPlayAll')");
@@ -107,7 +87,7 @@ test('old Japanese settings, legacy MP3, current Live and explicit onyx/shimmer 
   await run("press('#btnPlayAll')");
   await run(`jpMaleVoice.value='onyx'; jpFemaleVoice.value='shimmer';
     [jpMaleVoice,jpFemaleVoice].forEach(e=>e.dispatchEvent(new Event('change')));`);
-  assert.deepEqual(await tags(), ['👨 男聲 · onyx', '👩 女聲 · shimmer']);
+  assert.deepEqual(await tags(), ['查找 男聲 · onyx', '查找 女聲 · shimmer']);
   await run("press('#btnPlayAll')");
   assert.equal(await run('log.requests.at(-1).status'), 404);
   assert.equal(calls.length, 0);
@@ -153,10 +133,12 @@ test('N5 through N1 batch preloads exactly the confirmed voices, no charge on re
     for (const { id, levelCode } of data.slice(0,3).reverse()) {
       assert.equal(levelCode, level);
       const rec = JSON.parse(fs.readFileSync(path.join(dataDir, 'lessons', id, 'lesson.json')));
-      for (const { gender, ja } of rec.lesson.dialogue) {
-        const voice = gender === 'male' ? 'shida' : 'harema';
+      for (const [index, { speakerId, ja }] of rec.lesson.dialogue.entries()) {
+        const voice = speakerId === 'A' ? 'shida' : 'harema';
         expected.push(['gpt-live-1.2', voice, ja]);
-        recording(dataDir, id, ja, gender, voice);
+        const info = rec.recordings[index];
+        assert.deepEqual([info.speakerId, info.voiceId], [speakerId, voice]);
+        assert.equal(hash(fs.readFileSync(path.join(dataDir, 'lessons', id, info.file))), info.sha256);
       }
     }
     assert.equal(expected.length, 12);

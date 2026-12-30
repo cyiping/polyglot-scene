@@ -7,7 +7,7 @@ const { once } = require('node:events');
 const { createHash, randomUUID } = require('node:crypto');
 const { createApp } = require('../server');
 
-const root = path.resolve(__dirname, '..', '.voice-test');
+const root = require('node:os').tmpdir();
 const cleanups = new WeakMap();
 function dispose(t, fn) {
   if (!cleanups.has(t)) {

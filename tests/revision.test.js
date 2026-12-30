@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { sandbox, until } = require('./offline');
-const { sample } = require('./fixtures');
+const { pairedSample, sample } = require('./fixtures');
 
 const levels = ['N5', 'N4', 'N3', 'N2', 'N1', '商業敬語'];
 const legacy = [
@@ -164,7 +164,7 @@ test('批次只在確認未存時補量', async (t) => {
   const indexed = () => fs.existsSync(path.join(data, 'index.json'))
     ? JSON.parse(fs.readFileSync(path.join(data, 'index.json'), 'utf8')).map((item) => item.id) : [];
   const plan = (n) => ({ value: { topics: Array.from({ length: n }, (_, i) => '離線主題 ' + i) } });
-  const ok = () => ({ value: sample('N1', 4) });
+  const ok = () => ({ value: pairedSample('N1', 4) });
   const fail = { error: true };
   const progress = () => run(`({ text: batchProgressText.textContent, bar: batchProgressBar.style.width,
     audio: document.getElementById('batchAudioText')?.textContent || '', nav: Number(navLibCount.textContent) })`);

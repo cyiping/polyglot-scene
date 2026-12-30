@@ -29,7 +29,7 @@ async function browser(t, origin) {
     '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
     '--proxy-server=' + origin, '--proxy-bypass-list=127.0.0.1', '--disable-quic',
     '--remote-debugging-address=127.0.0.1', '--remote-debugging-port=0',
-    '--autoplay-policy=no-user-gesture-required', '--mute-audio', 'about:blank',
+    '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--disable-audio-output', 'about:blank',
   ], {
     windowsHide: true, stdio: 'ignore',
     env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, TEMP: dir, TMP: dir,
@@ -81,12 +81,17 @@ async function browser(t, origin) {
     if (await run("typeof openLessonById === 'function' && document.readyState === 'complete'")) break;
     await wait(30);
   }
+  await run('speakerEditor.ready');
   await run('(' + install.toString() + ')()');
+  run.closePage = async () => (await call('Target.closeTarget', { targetId })).success;
+  run.size = (width, height) => call('Emulation.setDeviceMetricsOverride',
+    { width, height, deviceScaleFactor: 1, mobile: false }, sessionId);
+  run.capture = async () => Buffer.from((await call('Page.captureScreenshot', { format: 'png' }, sessionId)).data, 'base64');
   return run;
 }
 
 function install() {
-  window.log = { requests: [], played: 0, errors: 0, confirms: [], urls: 0 };
+  window.log = { api: [], requests: [], played: 0, errors: 0, confirms: [], urls: 0 };
   window.allow = false;
   window.confirm = text => { log.confirms.push(text); return window.allow; };
   window.until = async (fn, name) => {
@@ -114,6 +119,7 @@ function install() {
   const actual = window.fetch;
   window.fetch = async (url, options) => {
     if (!String(url).startsWith('/api/')) throw new Error('Nonlocal test request blocked');
+    log.api.push([options?.method || 'GET', url]);
     const body = JSON.parse(options?.body || '{}');
     const res = await actual(url, options);
     if (body.favorite != null && window.holdSave) {
@@ -129,4 +135,24 @@ function install() {
   };
 }
 
-module.exports = { browser };
+function watchPlayer() {
+  const make = URL.createObjectURL;
+  const del = URL.revokeObjectURL;
+  const play = HTMLMediaElement.prototype.play;
+  const blobs = new Map();
+  window.playedHashes = [];
+  URL.createObjectURL = b => {
+    const url = make(b);
+    blobs.set(url, b);
+    return url;
+  };
+  URL.revokeObjectURL = url => { blobs.delete(url); del(url); };
+  HTMLMediaElement.prototype.play = async function () {
+    const data = await blobs.get(this.src).arrayBuffer();
+    const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', data));
+    playedHashes.push(Array.from(bytes, x => x.toString(16).padStart(2, '0')).join(''));
+    return play.call(this);
+  };
+}
+
+module.exports = { browser, watchPlayer };

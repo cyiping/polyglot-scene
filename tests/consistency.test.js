@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { sandbox, until } = require('./offline');
-const { sample } = require('./fixtures');
+const { pairedSample, sample } = require('./fixtures');
 
 const read = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 const fields = (item) => Object.fromEntries(Object.entries(item).filter(([k]) => k === 'level' || k === 'levelCode'));
@@ -176,7 +176,7 @@ test('批次存後回覆不是有效路由編號就中斷，停送文字及媒�
     const previous = indexed();
     const dirs = fs.readdirSync(library);
     // 留足三篇及媒體的回覆，讓錯誤續送也會被計入。
-    replies.push({ value: plan }, ...Array(18).fill({ value: sample('N1', 4) }));
+    replies.push({ value: plan }, ...Array(18).fill({ value: pairedSample('N1', 4) }));
     await run(`window.posts=[]; window.ids=[]; window.fault=${JSON.stringify(fault)}; window.trigger=${trigger};
       ${start('N1', audio, image)}`);
     await wait(idle);

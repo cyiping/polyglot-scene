@@ -90,9 +90,35 @@
     .view.active { display: grid; }
     .view.block-view.active { display: flex; flex-direction: column; overflow-y: auto; padding: 22px 26px; gap: 18px; }
 
-    .layout { grid-template-columns: 370px 1fr; }
+    .layout { grid-template-columns: 380px minmax(0, 1fr); }
+    .speaker-editor { display: grid; gap: 10px; }
+    .speaker-editor .role-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 294px), 1fr)); gap: 12px;
+    }
+    .role-grid fieldset {
+      margin: 0; min-width: 0; padding: 10px 12px 14px; display: grid; gap: 8px;
+      border: 1px solid var(--border); border-radius: 12px;
+      background: linear-gradient(135deg, #112d35, var(--panel-2) 62%);
+    }
+    .role-grid fieldset[data-speaker-id="B"] { background: linear-gradient(135deg, #172b49, var(--panel-2) 62%); }
+    .role-grid legend { padding: 0 6px; color: #5eead4; font-weight: 700; }
+    .role-grid [data-speaker-id="B"] legend { color: #93c5fd; }
+    .role-grid label {
+      display: grid; grid-template-columns: 4.4em minmax(0, 1fr); gap: 6px; align-items: center;
+      margin: 0; color: #cbd5e1;
+    }
+    .role-grid input, .role-grid select { padding: 7px 8px; min-width: 0; font-size: inherit; }
+    .role-grid input:focus, .role-grid select:focus { outline: 2px solid var(--accent); }
+    .swap-voices { justify-self: end; }
+    .role-note, .recording-info { color: #cbd5e1; font-size: calc(13px * var(--scale)); line-height: 1.55; }
+    .role-note { margin: 0 0 10px; }
+    #legacySettings { margin-bottom: 14px; }
+    .speaker-group, .speaker-tag { overflow-wrap: anywhere; min-width: 0; flex-wrap: wrap; }
+    #view-jp aside > * { flex-shrink: 0; min-width: 0; }
+    #view-jp aside, .jp-workspace, .dialogue-card { min-width: 0; }
     @media (max-width: 960px) {
-      .layout { grid-template-columns: 1fr; overflow-y: auto; }
+      .layout { grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; overflow-y: auto; }
+      #view-jp aside, #view-jp .jp-workspace { overflow-y: visible; }
       aside { border-right: none; border-bottom: 1px solid var(--border); }
     }
     aside {
@@ -380,6 +406,16 @@
       white-space: pre-wrap;
     }
 
+    @media (max-width: 580px) {
+      header, .jp-workspace, .view.block-view.active, aside, .card { padding: 12px; }
+      .row-2, .hero-grid { grid-template-columns: minmax(0, 1fr); }
+      #view-jp .row-2:has(#jpLevel) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .preset-grid, .hero-grid, .vocab-grid { min-width: 0; }
+      .row-2 > *, .hero-grid > * { min-width: 0; }
+      .brand-group, .header-actions, .tabs { max-width: 100%; }
+      .dialogue-item { padding: 10px; }
+    }
+
     /* Chat View */
     main.chat-main { display: flex; flex-direction: column; min-height: 0; }
     #messages { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
@@ -459,6 +495,11 @@
       </div>
 
       <div>
+        <p class="role-note">設定新課的兩位人物。可選相同音色，編輯不會改動已存教材。可用音色依帳號權限而定。</p>
+        <div class="speaker-editor" id="jpSpeakers">正在載入音色…</div>
+      </div>
+
+      <div>
         <label for="jpStyle">實景攝影風格（全擬真、無動漫）</label>
         <select id="jpStyle">
           <option value="photorealistic" selected>超擬真日本實景攝影（DSLR 預設）</option>
@@ -466,27 +507,6 @@
           <option value="documentary">日本街頭紀實街拍</option>
           <option value="indoor_warm">日本室內自然光實拍</option>
         </select>
-      </div>
-
-      <div class="row-2">
-        <div>
-          <label for="jpMaleVoice">👨 男聲配音</label>
-          <select id="jpMaleVoice" autocomplete="off">
-            <option value="shida" selected>Shida（日語 · GPT-Live）</option>
-            <option value="onyx">onyx（沉穩男聲）</option>
-            <option value="ash">ash（自然男聲）</option>
-            <option value="echo">echo（清爽男聲）</option>
-          </select>
-        </div>
-        <div>
-          <label for="jpFemaleVoice">👩 女聲配音</label>
-          <select id="jpFemaleVoice" autocomplete="off">
-            <option value="harema" selected>Harema（日語 · GPT-Live）</option>
-            <option value="shimmer">shimmer（溫柔女聲）</option>
-            <option value="coral">coral（親切女聲）</option>
-            <option value="nova">nova（明亮女聲）</option>
-          </select>
-        </div>
       </div>
 
       <div class="row-2">
@@ -547,7 +567,7 @@
 
       <div id="jpEmptyState" class="empty-state">
         <h3>🇯🇵 日文擬真情境對話＋生圖</h3>
-        <p>生成的每份教材都會<strong>自動存檔</strong>到本機 <code>data/lessons/</code>，包含擬真日本實景照、可選的男女聲錄音、Markdown 筆記與歷史教材庫管理。</p>
+        <p>生成的每份教材都會<strong>自動存檔</strong>到本機 <code>data/lessons/</code>，包含擬真日本實景照、可選的雙人物錄音、Markdown 筆記與歷史教材庫管理。</p>
         <p>在左側按「一鍵生成」，或到上方「📚 歷史教材庫」開啟已存教材。</p>
       </div>
 
@@ -585,7 +605,7 @@
 
           <div class="card dialogue-card">
             <div class="card-header">
-              <h3 class="card-title">💬 情境對話（男女配音）</h3>
+              <h3 class="card-title">💬 情境對話</h3>
               <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
                 <button id="btnPlayAll" class="small">▶ 全篇連播</button>
                 <button id="btnFillAll" class="secondary small">補配全篇缺音</button>
@@ -596,7 +616,14 @@
               <label><input type="checkbox" id="toggleReading" checked /> 顯示假名</label>
               <label><input type="checkbox" id="toggleRomaji" checked /> 顯示羅馬音</label>
               <label><input type="checkbox" id="toggleZh" checked /> 顯示中文</label>
-              <span style="color:var(--muted);">點角色可切換男女聲。播放只讀本機錄音，補配會使用付費 AI 語音。</span>
+              <span style="color:var(--muted);">播放只讀本機錄音，補配會使用付費 AI 語音。</span>
+            </div>
+            <p id="recordVoiceNote" class="role-note" role="status"></p>
+            <div id="legacySettings" hidden>
+              <div class="row-2">
+                <label>舊課男聲查找目標<select id="jpMaleVoice" data-voice="shida" autocomplete="off"></select></label>
+                <label>舊課女聲查找目標<select id="jpFemaleVoice" data-voice="harema" autocomplete="off"></select></label>
+              </div>
             </div>
             <div id="jpDialogueList" class="dialogue-list"></div>
           </div>
@@ -689,6 +716,7 @@
         <div>
           <label for="batchCount">本批次生成則數</label>
           <select id="batchCount">
+            <option value="2">2 則</option>
             <option value="3">3 則（快速試跑）</option>
             <option value="10" selected>10 則（推薦每批）</option>
             <option value="25">25 則</option>
@@ -715,9 +743,12 @@
         </div>
       </div>
 
-      <div class="toggle-row" style="margin-bottom:16px;">
+      <p class="role-note">本批共用以下兩人。開始時固定設定，每篇各自保存人物與錄音。</p>
+      <div class="speaker-editor" id="batchSpeakers">正在載入音色…</div>
+
+      <div class="toggle-row" style="margin:16px 0;">
         <label><input type="checkbox" id="batchGenImage" checked /> 同步生成擬真情境照</label>
-        <label><input type="checkbox" id="batchGenAudio" /> 同步付費補配每句缺少的 AI 錄音（沿用日語頁所選音色，開始前再次確認）</label>
+        <label><input type="checkbox" id="batchGenAudio" /> 同步付費補配每句缺少的 AI 錄音（開始前再次確認人物與音色）</label>
       </div>
 
       <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:14px;">
@@ -785,6 +816,8 @@
     </main>
   </section>
 
+  <script src="/speakers.js"></script>
+  <script src="/speaker-editor.js"></script>
   <script src="/narration.js"></script>
   <script>
     // ==================== 共用：分頁、字體縮放、狀態 ====================
@@ -982,6 +1015,7 @@
       narration.reset();
       recordVersion++;
       currentRecord = record;
+      speakerEditor.open(record);
       const lesson = record.lesson || {};
       jpEmptyState.style.display = 'none';
       jpResultArea.style.display = 'flex';
@@ -1013,14 +1047,17 @@
 
         const tag = document.createElement('span');
         tag.className = 'speaker-tag';
-        tag.textContent = line.speaker || '角色';
+        const mapped = Speakers.isMapped(record);
+        const role = mapped && Array.isArray(record.speakers)
+          ? record.speakers.find(s => s?.speakerId === line.speakerId) : null;
+        tag.textContent = role ? role.speakerId + ' · ' + role.name : line.speaker || '角色';
 
-        const gBtn = document.createElement('button');
-        sGroup.append(tag, gBtn);
+        const voiceInfo = document.createElement(mapped ? 'span' : 'button');
+        sGroup.append(tag, voiceInfo);
         const actions = document.createElement('div');
         actions.className = 'speaker-group';
         actions.style.flexWrap = 'wrap';
-        narration.bind(record, idx, item, actions, gBtn);
+        narration.bind(record, idx, item, actions, voiceInfo);
         top.append(sGroup, actions);
 
         const ja = document.createElement('div');
@@ -1102,7 +1139,7 @@
         throw new Error('請選擇有效的日語程度。若舊課程度未確認，請重新選擇後再生成。');
       }
       if (![4, 6, 8].includes(turns)) throw new Error('請選擇 4、6 或 8 句。');
-      return { level, levelCode, turns };
+      return { level, levelCode, turns, speakers: speakerEditor.read(select === batchLevel) };
     }
 
     function checkLessonRecord(record, settings) {
@@ -1118,6 +1155,11 @@
       if (!lines.every((line) => typeof line?.ja === 'string' && line.ja.trim())) {
         throw new Error('回傳教材缺少日文原句，請檢查教材庫。');
       }
+      const speakers = Speakers.normalize(record.speakers, speakerEditor.catalog());
+      if (JSON.stringify(speakers) !== JSON.stringify(settings.speakers)) {
+        throw new Error('回傳人物或音色與送出時不符，請檢查教材庫。');
+      }
+      Speakers.checkDialogue(speakers, lines);
     }
 
     async function generateLessonText() {
@@ -1128,7 +1170,7 @@
         return null;
       }
       const settings = readLessonSettings(jpLevel);
-      setJpBanner('info', '⏳ 步驟 1/2：正在生成男女角色日文對話、單字並自動存檔...');
+      setJpBanner('info', '⏳ 步驟 1/2：正在生成雙人物日文對話、單字並自動存檔...');
       const t0 = performance.now();
       const res = await fetch('/api/jp-lesson', {
         method: 'POST',
@@ -1397,6 +1439,7 @@
       const res = await fetch(`/api/lessons/${id}`);
       if (!res.ok) return;
       const rec = await res.json();
+      await speakerEditor.ready;
       if (request !== navigation || rec.id !== id) return;
       renderRecord(rec);
       jpScenario.value = rec.scenario || '';
@@ -1475,7 +1518,7 @@
         let success = 0, errors = 0;
         const lines = rec.lesson.dialogue;
         for (let index = 0; index < lines.length && !batchStopRequested; index++) {
-          const line = lineRequest(rec, index, options.voices);
+          const line = lineRequest(rec, index);
           try {
             const { cache } = await requestAudio(line, true, batchController.signal);
             success++;
@@ -1511,7 +1554,7 @@
       let settings;
       try {
         settings = readLessonSettings(batchLevel);
-        if (![3, 10, 25, 50, 100].includes(totalTarget)) throw new Error('請選擇本批次生成則數。');
+        if (![2, 3, 10, 25, 50, 100].includes(totalTarget)) throw new Error('請選擇本批次生成則數。');
       } catch (err) {
         batchProgressText.textContent = '尚未開始';
         logBatch(err.message);
@@ -1526,16 +1569,17 @@
         image: batchGenImage.checked, audio: batchGenAudio.checked,
         audioSuccess: 0, audioFailed: 0, audioSkipped: 0,
         imageModel: jpImageModel.value, size: jpImageSize.value, quality: batchQuality.value,
-        voices: chosenVoices(),
       };
       if (media.audio && !confirm('啟用本批付費配音？' + levelCode + ' 共 ' + totalTarget +
-          ' 則，每則 ' + turns + ' 句，最多 ' + totalTarget * turns + ' 句。女聲 ' + media.voices.female +
-          '、男聲 ' + media.voices.male + '。已存的相符錄音會沿用，送出後停止仍可能計費。')) {
+          ' 則，每則 ' + turns + ' 句，最多 ' + totalTarget * turns + ' 句。\n' +
+          settings.speakers.map(s => s.speakerId + ' · ' + s.name + '　' + s.voiceName).join('\n') +
+          '\n已存的相符錄音會沿用，送出後停止仍可能計費。')) {
         batchProgressText.textContent = '已取消，未送出。';
         return;
       }
       batchController = new AbortController();
-      const controls = [btnStartBatch, batchLevel, batchCount, batchStyle, batchQuality, batchGenImage, batchGenAudio];
+      const controls = [btnStartBatch, batchLevel, batchCount, batchStyle, batchQuality, batchGenImage, batchGenAudio,
+        ...document.querySelectorAll('#batchSpeakers fieldset, #batchSpeakers button')];
       controls.forEach((el) => { el.disabled = true; });
       batchRunning = true;
       batchStopRequested = false;
@@ -1565,7 +1609,7 @@
           const tRes = await fetch('/api/batch/topics', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ levelCode, count: chunk, turns, model }),
+            body: JSON.stringify({ levelCode, count: chunk, turns, model, speakers: settings.speakers }),
           });
           const tData = await tRes.json();
           if (!tRes.ok || tData.levelCode !== levelCode || !Array.isArray(tData.topics) || !tData.topics.length) {

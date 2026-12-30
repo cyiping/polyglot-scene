@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { fixture, save, legacyPath, mp3, indexedMp3, caption, delta, tone } = require('./support');
-const { sample } = require('../tests/fixtures');
+const { pairedSample: sample } = require('../tests/fixtures');
 const { browser } = require('./browser');
 
 test('delayed-save, favorite-then-switch, manual voice, actual player and cache', async t => {
@@ -147,7 +147,10 @@ test('batch: cancel, optional audio, failed lesson count, explicit replacement, 
           return Response.json({ error: {} }, { status: 400 });
         }
         result = sample('N1', 4);
-        result.dialogue.forEach((line, i) => { line.gender = i === 1 ? 'male' : 'female'; });
+        result.dialogue.forEach((line, i) => {
+          line.speakerId = i === 1 ? 'A' : 'B';
+          delete line.speaker;
+        });
       }
       return Response.json({ choices: [{ message: { content: JSON.stringify(result) } }] });
     },
@@ -164,14 +167,14 @@ test('batch: cancel, optional audio, failed lesson count, explicit replacement, 
   console.log('oneLessonFailed', JSON.stringify({ plans, lessons, saved }));
   for (answer of [Buffer.from('ID3 truncated data'), short]) {
     const before = live.calls.length, attempts = speech;
-    await run("batchGenAudio.checked=true; jpMaleVoice.value='ash'; press('#btnStartBatch')");
+    await run("batchGenAudio.checked=true; batchSpeakersAVoiceId.value='ash'; press('#btnStartBatch')");
     assert.deepEqual([live.calls.length - before, speech - attempts], [9,3]);
     const status = await run('batchAudioText.textContent');
     assert.match(status, /配音成功 9 句，失敗 3 句/);
     assert.equal((await run('batchLog.textContent')).split('配音成功 3 句，失敗 1 句').length, 4);
     console.log('badMp3', JSON.stringify({ bytes: answer.length, live: live.calls.length - before, speech: speech - attempts, status }));
   }
-  await run("jpMaleVoice.value='shida'; press('#btnStartBatch')");
+  await run("batchSpeakersAVoiceId.value='shida'; press('#btnStartBatch')");
   assert.equal(live.calls.length, 30);
   assert.equal(speech, 6);
   assert.deepEqual(live.calls.slice(-4).map(c => c.session.audio.output.voice), ['harema','shida','harema','harema']);

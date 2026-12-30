@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { sandbox, until } = require('./offline');
-const { sample, scenario } = require('./fixtures');
+const { pairedSample: sample, scenario } = require('./fixtures');
 
 // 獨立列出預期程度和難度要點，不從應用程式或假回應推算。
 const labels = {
@@ -48,7 +48,7 @@ function checkMarkdown(md, rec) {
   assert.ok(md.includes(rec.id) && md.includes(rec.scenario));
   assert.equal(md.match(/^\d+\. \*\*/gm)?.length, rec.turns);
   for (const [i, line] of rec.lesson.dialogue.entries()) {
-    assert.ok(md.includes(`${i + 1}. **${line.speaker}（${line.gender === 'male' ? '男' : '女'}）**：${line.ja}\n   - 讀音：${line.reading}\n   - 羅馬音：${line.romaji}\n   - 中文：${line.zh}`));
+    assert.ok(md.includes(`${i + 1}. **${line.speaker}**：${line.ja}\n   - 讀音：${line.reading}\n   - 羅馬音：${line.romaji}\n   - 中文：${line.zh}`));
   }
   for (const v of rec.lesson.vocab) {
     assert.ok(md.includes(`**${v.word}**（${v.reading}）：${v.meaning_zh} — ${v.note}`));
@@ -142,7 +142,7 @@ test('日語分級離線驗收', async (t) => {
       [labels.N4, '6', labels.N5, '10', true, false]);
     assert.deepEqual(await run('[...jpLevel.options].map(o => o.value)'), Object.values(labels));
     assert.deepEqual(await run('[...batchLevel.options].map(o => o.value)'), Object.values(labels).slice(0, 5));
-    assert.deepEqual(await run('[...batchCount.options].map(o => o.value)'), ['3','10','25','50','100']);
+    assert.deepEqual(await run('[...batchCount.options].map(o => o.value)'), ['2','3','10','25','50','100']);
     assert.deepEqual(await run("['N5','N4','N3','N2','N1'].map(c => document.getElementById('prog'+c+'Text').textContent)"),
       ['0 / 100', '0 / 100', '1 / 100', '0 則', '0 則']);
     await filter('N3', 1);
@@ -193,12 +193,13 @@ test('日語分級離線驗收', async (t) => {
     assert.deepEqual(json('lessons', 'old', 'lesson.json'), legacy);
   });
 
-  await t.test('收藏與更改配音性別後仍為 N1，更新不能篡改級別或句數', async () => {
+  await t.test('收藏後仍為 N1，更新不能篡改人物、級別或句數', async () => {
     const rec = records[0];
+    await api(library + '/' + rec.id, { lineIndex: 0, gender: 'female' }, 400, 'PATCH');
     const updated = await api(library + '/' + rec.id, {
-      lineIndex: 0, gender: 'female', favorite: true, level: 'N2', levelCode: 'N2', turns: 6,
+      favorite: true, level: 'N2', levelCode: 'N2', turns: 6,
     }, 200, 'PATCH');
-    assert.deepEqual([updated.levelCode, updated.turns, updated.lesson.dialogue[0].gender, updated.favorite], ['N1', 4, 'female', true]);
+    assert.deepEqual([updated.levelCode, updated.turns, updated.lesson.dialogue[0].speakerId, updated.favorite], ['N1', 4, 'A', true]);
     assert.equal(json('index.json').find((item) => item.id === rec.id).levelCode, 'N1');
     checkMarkdown(fs.readFileSync(data('lessons', rec.id, 'lesson.md'), 'utf8'), updated);
   });
@@ -394,7 +395,7 @@ test('日語分級離線驗收', async (t) => {
     verifyNew('N1', 1, previous);
   });
 
-  await t.test('圖片或配音失敗另計，文字教材不重建，原有男女配音與本機快取仍可使用', async () => {
+  await t.test('圖片或配音失敗另計，文字教材不重建，雙人物配音與本機快取仍可使用', async () => {
     const previous = json('index.json').length;
     replies.push(topics(3), entry('N1', 4), { error: true }, {}, {}, {}, {},
       entry('N1', 4), {}, { mismatch: true }, entry('N1', 4), {}, {}, {}, {}, {});
@@ -406,13 +407,13 @@ test('日語分級離線驗收', async (t) => {
     assert.ok(media.every(call => call.body.model === 'gpt-live-1.2'));
     assert.equal(calls.slice(before).filter(call => call.url === '/v1/audio/speech').length, 0);
     assert.deepEqual(media.slice(-4).map((call) => [call.body.voice, call.body.input]),
-      sample('N1', 4).dialogue.map((line) => [line.gender === 'male' ? 'shida' : 'harema', line.ja]));
+      sample('N1', 4).dialogue.map((line) => [line.speakerId === 'A' ? 'shida' : 'harema', line.ja]));
     const rec = json('lessons', json('index.json')[0].id, 'lesson.json');
     assert.equal(rec.images.length, 1);
-    assert.equal(fs.readdirSync(data('lessons', rec.id, 'audio', 'v2')).filter(name => name.endsWith('.wav')).length, 4);
+    assert.equal(fs.readdirSync(data('lessons', rec.id, 'audio', 'v3')).filter(name => name.endsWith('.wav')).length, 4);
     const n = calls.length;
     assert.equal(await run(`fetch('/api/tts', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({
-      text:'${rec.lesson.dialogue[0].ja}', gender:'male', lessonId:'${rec.id}', lineIndex:0
+      text:'${rec.lesson.dialogue[0].ja}', speakerId:'A', lessonId:'${rec.id}', lineIndex:0
     })}).then(res => res.headers.get('X-TTS-Cache'))`), 'HIT');
     assert.equal(calls.length, n);
     checkMarkdown(fs.readFileSync(data('lessons', rec.id, 'lesson.md'), 'utf8'), rec);

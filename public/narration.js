@@ -12,12 +12,23 @@ function voiceName(voice) {
   return voice === 'shida' ? 'Shida' : voice === 'harema' ? 'Harema' : voice;
 }
 
-function lineRequest(record, index, choices, legacyVoice) {
+const originalGender = new WeakMap();
+
+function lineRequest(record, index, legacyVoice) {
   const line = record.lesson.dialogue[index];
+  if (Speakers.isMapped(record)) {
+    const speakers = Speakers.normalize(record.speakers, speakerEditor.catalog());
+    Speakers.checkDialogue(speakers, record.lesson.dialogue);
+    const role = Speakers.forLine(speakers, line);
+    return {
+      lessonId: record.id, lineIndex: index, text: line.ja,
+      speakerId: role.speakerId, voice: role.voiceId, expectedSpeakers: speakers,
+    };
+  }
   const gender = line.gender === 'male' ? 'male' : 'female';
   return {
-    lessonId: record.id, lineIndex: index, text: line.ja, gender, expectedGender: gender,
-    voice: legacyVoice || choices[gender], legacy: Boolean(legacyVoice),
+    lessonId: record.id, lineIndex: index, text: line.ja, gender, expectedGender: originalGender.get(line) || gender,
+    voice: legacyVoice || chosenVoices()[gender], legacy: Boolean(legacyVoice),
   };
 }
 
@@ -35,10 +46,13 @@ async function requestAudio(line, generate, signal) {
     throw err;
   }
   const cache = res.headers.get('X-TTS-Cache');
-  const live = ['harema', 'shida'].includes(line.voice);
+  const option = speakerEditor.catalog().find(v => v.voiceId === line.voice);
   const expected = line.legacy ? ['legacy', 'unknown', 'audio/mpeg']
-    : live ? ['openai-live', 'gpt-live-1.2', 'audio/wav'] : ['openai-speech', 'gpt-4o-mini-tts', 'audio/wav'];
-  if (res.headers.get('X-TTS-Voice') !== line.voice ||
+    : [option?.provider, option?.model, 'audio/wav'];
+  if (res.headers.get('X-TTS-Speaker') !== (line.speakerId || null) ||
+      (line.speakerId && (res.headers.get('X-TTS-Lesson') !== line.lessonId ||
+        res.headers.get('X-TTS-Line') !== String(line.lineIndex))) ||
+      res.headers.get('X-TTS-Voice') !== line.voice ||
       res.headers.get('X-TTS-Provider') !== expected[0] ||
       res.headers.get('X-TTS-Model') !== expected[1] ||
       res.headers.get('Content-Type') !== expected[2] ||
@@ -61,7 +75,7 @@ async function requestAudio(line, generate, signal) {
     for (let i = 44; i < data.byteLength; i += 2) peak = Math.max(peak, Math.abs(data.getInt16(i, true)));
     if (peak < 300) throw new Error('收到的錄音無聲。');
   }
-  return { blob, cache };
+  return { blob, cache, provider: expected[0] };
 }
 
 async function playBlob(blob, signal) {
@@ -92,12 +106,12 @@ function createNarration(getRecord, show) {
   const playAll = document.getElementById('btnPlayAll');
   const fillAll = document.getElementById('btnFillAll');
   const stopButton = document.getElementById('btnStopAudio');
-  let operation, version = 0, switching = false;
+  let operation, version = 0;
 
   function controls() {
     stopButton.style.display = operation ? 'inline-block' : 'none';
     for (const button of [playAll, fillAll, ...list.querySelectorAll('button')]) {
-      button.disabled = Boolean(operation || switching);
+      button.disabled = Boolean(operation);
     }
   }
 
@@ -112,14 +126,13 @@ function createNarration(getRecord, show) {
   function reset() {
     stop();
     version++;
-    switching = false;
     controls();
   }
 
   function snapshot(index, legacyVoice) {
     const record = getRecord();
     const item = list.children[index];
-    const request = lineRequest(record, index, chosenVoices(), legacyVoice);
+    const request = lineRequest(record, index, legacyVoice);
     const token = version;
     function current() {
       const active = getRecord();
@@ -127,8 +140,9 @@ function createNarration(getRecord, show) {
           document.getElementById('jpStatId').textContent !== request.lessonId ||
           list.children[index] !== item || !item.isConnected ||
           item.querySelector('.ja-line').textContent !== request.text ||
-          !item.querySelector('.gender-btn').classList.contains(request.gender) ||
-          JSON.stringify(lineRequest(active, index, chosenVoices(), legacyVoice)) !== JSON.stringify(request)) {
+          (request.speakerId ? item.dataset.speakerId !== request.speakerId :
+            !item.querySelector('.gender-btn').classList.contains(request.gender)) ||
+          JSON.stringify(lineRequest(active, index, legacyVoice)) !== JSON.stringify(request)) {
         throw new Error('教材、句子或音色已變更，請重新選擇。');
       }
     }
@@ -137,14 +151,17 @@ function createNarration(getRecord, show) {
   }
 
   async function run(generate, index, legacyVoice) {
-    if (operation || switching || !getRecord()?.lesson?.dialogue?.length) return;
+    if (operation || !getRecord()?.lesson?.dialogue?.length) return;
     const op = operation = new AbortController();
     controls();
     try {
       const tasks = index == null ? getRecord().lesson.dialogue.map((_, i) => snapshot(i))
         : [snapshot(index, legacyVoice)];
       if (generate) {
-        const summary = tasks.map(({ request: r }) => (r.lineIndex + 1) + '. ' + r.voice + '　' + r.text).join('\n');
+        const summary = tasks.map(({ request: r }) => {
+          const role = r.expectedSpeakers?.find(s => s.speakerId === r.speakerId);
+          return (r.lineIndex + 1) + '. ' + (role ? role.speakerId + ' · ' + role.name + ' · ' : '') + r.voice + '　' + r.text;
+        }).join('\n');
         if (!confirm('補配教材 ' + getRecord().id + ' 缺少的錄音？已存錄音不重建。\n' +
             '以下最多 ' + tasks.length + ' 句會傳給 OpenAI 並按用量計費。取消不會送出。\n' + summary)) {
           show('info', '已取消補配，未送出。');
@@ -161,10 +178,18 @@ function createNarration(getRecord, show) {
         const top = item.getBoundingClientRect().top - list.getBoundingClientRect().top;
         list.scrollTo({ top: list.scrollTop + top - (list.clientHeight - item.clientHeight) / 2, behavior: 'smooth' });
         try {
-          const { blob, cache } = await requestAudio(request, generate, op.signal);
+          const { blob, cache, provider } = await requestAudio(request, generate, op.signal);
           op.signal.throwIfAborted();
           current();
           if (cache === 'MISS') created++;
+          const info = item.querySelector('.recording-info');
+          if (request.speakerId) {
+            const role = Speakers.forLine(request.expectedSpeakers, request);
+            info.textContent = recordingLabel(role, provider);
+          } else {
+            info.textContent = request.legacy ? '舊檔名 · ' + request.voice :
+              (provider === 'openai-live' ? 'Live 錄音 · ' : 'Speech 請求音色 · ') + request.voice;
+          }
           if (!generate) {
             show('info', label + (request.legacy ? ' 播放舊錄音' : ' 播放已存錄音'));
             await playBlob(blob, op.signal);
@@ -191,40 +216,44 @@ function createNarration(getRecord, show) {
     const token = version;
     const line = record.lesson.dialogue[index];
     const valid = () => token === version && record === getRecord() && list.children[index] === item;
-    function paint() {
-      const male = line.gender === 'male';
-      genderButton.className = 'gender-btn ' + (male ? 'male' : 'female');
-      genderButton.dataset.gender = male ? 'male' : 'female';
-      paintVoice(genderButton);
-    }
-    paint();
-    genderButton.title = '點擊切換男聲／女聲';
-    genderButton.addEventListener('click', async () => {
-      if (!valid() || switching || operation) return;
-      switching = true;
-      controls();
+    if (Speakers.isMapped(record)) {
+      item.dataset.speakerId = line.speakerId || '';
+      genderButton.className = 'recording-info';
       try {
-        const gender = line.gender === 'male' ? 'female' : 'male';
-        const res = await fetch('/api/lessons/' + record.id, {
-          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ lineIndex: index, gender, expectedText: line.ja }),
-        });
-        const saved = await res.json();
-        if (!valid()) return;
-        if (!res.ok || saved.id !== record.id || saved.lesson?.dialogue?.[index]?.gender !== gender ||
-            saved.lesson.dialogue[index].ja !== line.ja) throw new Error();
-        line.gender = gender;
-        paint();
-        show('info', '已切換為 ' + chosenVoices()[gender] + '。未生成錄音。');
-      } catch {
-        if (valid()) show('error', '角色更新未確認，請重新開啟教材。');
-      } finally {
-        if (valid()) {
-          switching = false;
-          controls();
-        }
+        const request = lineRequest(record, index);
+        const role = Speakers.forLine(request.expectedSpeakers, line);
+        const saved = record.recordings?.[index];
+        const option = speakerEditor.catalog().find(v => v.voiceId === role.voiceId);
+        const matches = saved?.speakerId === role.speakerId && saved.voiceId === role.voiceId &&
+          saved.provider === option.provider && saved.model === option.model &&
+          saved.evidence === (option.provider === 'openai-live' ? 'live-session' : 'speech-request');
+        genderButton.textContent = matches ? recordingLabel(role, saved.provider)
+          : saved ? '錄音資料不符，音色未知' : '指定 ' + role.voiceName + ' · 尚無錄音';
+      } catch (err) {
+        genderButton.textContent = '音色未知 · ' + err.message;
+        return;
       }
-    });
+    } else {
+      const info = document.createElement('span');
+      info.className = 'recording-info';
+      info.textContent = '舊音色／未知';
+      genderButton.after(info);
+      function paint() {
+        const gender = line.gender === 'male' ? 'male' : 'female';
+        genderButton.className = 'gender-btn ' + gender;
+        genderButton.dataset.gender = gender;
+        paintVoice(genderButton);
+      }
+      paint();
+      genderButton.title = '只切換這一句的查找目標，不改檔';
+      genderButton.addEventListener('click', () => {
+        if (!valid() || operation) return;
+        if (!originalGender.has(line)) originalGender.set(line, genderButton.dataset.gender);
+        line.gender = genderButton.dataset.gender === 'male' ? 'female' : 'male';
+        paint();
+        show('info', '已切換查找目標，未改動原課與錄音。');
+      });
+    }
     function button(css, label, generate, legacyVoice) {
       const btn = document.createElement('button');
       btn.className = 'secondary small ' + css;
@@ -234,14 +263,18 @@ function createNarration(getRecord, show) {
     }
     button('tts-btn', '▶ 播放', false);
     button('fill-btn', '補配本句', true);
-    for (const voice of record.legacyVoices?.[index] || []) {
+    for (const voice of Speakers.isMapped(record) ? [] : record.legacyVoices?.[index] || []) {
       button('legacy-btn', '舊錄音 · ' + voice, false, voice);
     }
   }
 
+  function recordingLabel(role, provider) {
+    return role.voiceName + (provider === 'openai-live' ? ' · Live 會話紀錄' : ' · Speech 請求音色');
+  }
+
   function paintVoice(button) {
     const gender = button.dataset.gender;
-    button.textContent = (gender === 'male' ? '👨 男聲' : '👩 女聲') + ' · ' + voiceName(chosenVoices()[gender]);
+    button.textContent = '查找 ' + (gender === 'male' ? '男聲' : '女聲') + ' · ' + voiceName(chosenVoices()[gender]);
   }
 
   playAll.addEventListener('click', () => run(false));
