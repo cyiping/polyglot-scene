@@ -94,7 +94,7 @@ test('cast validation, topics, model output, defaults and canonical names by ID'
   assert.doesNotMatch(sys + user, /male|female|gender|一男一女|shida|harema/i);
   assert.deepEqual(stored(app, rec.id), rec);
   const md = fs.readFileSync(file(app, rec.id, 'lesson.md'), 'utf8');
-  rec.lesson.dialogue.forEach((l, i) => assert.ok(md.includes((i + 1) + '. **' + l.speaker + '**：' + l.ja)));
+  rec.lesson.dialogue.forEach((l, i) => assert.ok(md.includes((i + 1) + '. **' + l.speakerId + ' · ' + l.speaker + '**：' + l.ja)));
   const defaults = (await (await post(app, { turns: 4 })).json()).record;
   assert.deepEqual(defaults.speakers.map(s => [s.speakerId, s.voiceId, s.voiceName]),
     [['A', 'shida', 'Shida'], ['B', 'harema', 'Harema']]);

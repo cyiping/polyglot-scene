@@ -32,7 +32,37 @@ function lineRequest(record, index, legacyVoice) {
   };
 }
 
-async function requestAudio(line, generate, signal) {
+function matchesRecording(saved, role, option) {
+  return saved?.speakerId === role.speakerId && saved.voiceId === role.voiceId &&
+    saved.voiceName === role.voiceName && saved.provider === option.provider && saved.model === option.model &&
+    saved.evidence === (option.provider === 'openai-live' ? 'live-session' : 'speech-request') &&
+    /^[a-f0-9]{64}$/.test(saved.sha256) && /^audio\/v3\/[a-f0-9]{64}\.[a-f0-9]{64}\.wav$/.test(saved.file);
+}
+
+async function verifyRecording(line, saved, option, bytes, signal) {
+  // Never derive the expected hash from the TTS response. A newly saved or
+  // relinked WAV needs a separate read of this lesson's published registration.
+  if (!saved) {
+    const res = await fetch('/api/lessons/' + encodeURIComponent(line.lessonId), { cache: 'no-store', signal });
+    const fresh = res.ok && await res.json();
+    if (!fresh || fresh.id !== line.lessonId || fresh.unavailableRecordings?.includes(line.lineIndex) ||
+        JSON.stringify(lineRequest(fresh, line.lineIndex)) !== JSON.stringify(line)) {
+      throw new Error('無法核對本課的錄音登錄，請重新開啟教材。');
+    }
+    saved = fresh.recordings?.[line.lineIndex];
+  }
+  if (!matchesRecording(saved, Speakers.forLine(line.expectedSpeakers, line), option)) {
+    throw new Error('本句缺少可核對的錄音登錄或來源不符，請核對原檔與教材。');
+  }
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  const actual = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+  if (actual !== saved.sha256) {
+    throw new Error('第 ' + (line.lineIndex + 1) + ' 句錄音內容與本課登錄的 SHA-256 不符，請核對原錄音。');
+  }
+  return saved;
+}
+
+async function requestAudio(line, generate, signal, saved) {
   signal.throwIfAborted();
   const body = generate ? { ...line, generate: true, requestId: crypto.randomUUID() } : line;
   const res = await fetch('/api/tts', {
@@ -64,6 +94,7 @@ async function requestAudio(line, generate, signal) {
   if (blob.size < 44 || blob.size !== Number(res.headers.get('Content-Length'))) {
     throw new Error('收到的音檔不完整。');
   }
+  let recording;
   if (!line.legacy) {
     const data = new DataView(await blob.arrayBuffer());
     if (data.getUint32(0) !== 0x52494646 || data.getUint32(8) !== 0x57415645 ||
@@ -74,8 +105,10 @@ async function requestAudio(line, generate, signal) {
     let peak = 0;
     for (let i = 44; i < data.byteLength; i += 2) peak = Math.max(peak, Math.abs(data.getInt16(i, true)));
     if (peak < 300) throw new Error('收到的錄音無聲。');
+    if (line.speakerId) recording = await verifyRecording(line, saved, option, data.buffer, signal);
   }
-  return { blob, cache, provider: expected[0] };
+  signal.throwIfAborted();
+  return { blob, cache, provider: expected[0], recording };
 }
 
 async function playBlob(blob, signal) {
@@ -177,15 +210,21 @@ function createNarration(getRecord, show) {
         show('info', label + (generate ? ' 配音檢查中…' : ' 載入中…'));
         const top = item.getBoundingClientRect().top - list.getBoundingClientRect().top;
         list.scrollTo({ top: list.scrollTop + top - (list.clientHeight - item.clientHeight) / 2, behavior: 'smooth' });
+        const record = getRecord();
         try {
-          const { blob, cache, provider } = await requestAudio(request, generate, op.signal);
+          const { blob, cache, provider, recording } = await requestAudio(
+            request, generate, op.signal, record.recordings?.[request.lineIndex]);
           op.signal.throwIfAborted();
           current();
           if (cache === 'MISS') created++;
           const info = item.querySelector('.recording-info');
           if (request.speakerId) {
             const role = Speakers.forLine(request.expectedSpeakers, request);
-            info.textContent = recordingLabel(role, provider);
+            (record.recordings ??= {})[request.lineIndex] = recording;
+            if (record.unavailableRecordings) {
+              record.unavailableRecordings = record.unavailableRecordings.filter(i => i !== request.lineIndex);
+            }
+            info.textContent = recordingLabel(role, recording.provider);
           } else {
             info.textContent = request.legacy ? '舊檔名 · ' + request.voice :
               (provider === 'openai-live' ? 'Live 錄音 · ' : 'Speech 請求音色 · ') + request.voice;
@@ -194,6 +233,13 @@ function createNarration(getRecord, show) {
             show('info', label + (request.legacy ? ' 播放舊錄音' : ' 播放已存錄音'));
             await playBlob(blob, op.signal);
           }
+        } catch (err) {
+          if (!op.signal.aborted && request.speakerId && err.code === 'corrupt' && record.recordings?.[request.lineIndex]) {
+            const unavailable = record.unavailableRecordings ??= [];
+            if (!unavailable.includes(request.lineIndex)) unavailable.push(request.lineIndex);
+            item.querySelector('.recording-info').textContent = unavailableLabel;
+          }
+          throw err;
         } finally {
           item.classList.remove('playing');
         }
@@ -212,6 +258,8 @@ function createNarration(getRecord, show) {
     }
   }
 
+  const unavailableLabel = '已登錄但缺檔或不符，目前無法播放，請核對或還原原錄音。';
+
   function bind(record, index, item, group, genderButton) {
     const token = version;
     const line = record.lesson.dialogue[index];
@@ -224,10 +272,8 @@ function createNarration(getRecord, show) {
         const role = Speakers.forLine(request.expectedSpeakers, line);
         const saved = record.recordings?.[index];
         const option = speakerEditor.catalog().find(v => v.voiceId === role.voiceId);
-        const matches = saved?.speakerId === role.speakerId && saved.voiceId === role.voiceId &&
-          saved.provider === option.provider && saved.model === option.model &&
-          saved.evidence === (option.provider === 'openai-live' ? 'live-session' : 'speech-request');
-        genderButton.textContent = matches ? recordingLabel(role, saved.provider)
+        genderButton.textContent = record.unavailableRecordings?.includes(index) ? unavailableLabel
+          : matchesRecording(saved, role, option) ? recordingLabel(role, saved.provider)
           : saved ? '錄音資料不符，音色未知' : '指定 ' + role.voiceName + ' · 尚無錄音';
       } catch (err) {
         genderButton.textContent = '音色未知 · ' + err.message;

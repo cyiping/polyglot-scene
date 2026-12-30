@@ -1011,11 +1011,11 @@
       }
     }
 
-    function renderRecord(record) {
+    function renderRecord(record, options) {
       narration.reset();
       recordVersion++;
       currentRecord = record;
-      speakerEditor.open(record);
+      speakerEditor.open(record, options);
       const lesson = record.lesson || {};
       jpEmptyState.style.display = 'none';
       jpResultArea.style.display = 'flex';
@@ -1189,7 +1189,8 @@
       if (request !== navigation) return null;
       checkLessonRecord(data.record, settings);
       jpStatTextTime.textContent = `${elapsed} 秒`;
-      renderRecord(data.record);
+      // The submitted cast belongs to this lesson. The editor may already hold the next draft.
+      renderRecord(data.record, { restoreDraft: false });
       loadLibraryCount();
       return data.record;
     }
@@ -1520,7 +1521,8 @@
         for (let index = 0; index < lines.length && !batchStopRequested; index++) {
           const line = lineRequest(rec, index);
           try {
-            const { cache } = await requestAudio(line, true, batchController.signal);
+            const { cache, recording } = await requestAudio(line, true, batchController.signal, rec.recordings?.[index]);
+            (rec.recordings ??= {})[index] = recording;
             success++;
             options.audioSuccess++;
             logBatch('第 ' + (index + 1) + ' 句 · ' + line.voice + (cache === 'HIT' ? ' 沿用已存錄音' : ' 已補配'));

@@ -68,7 +68,7 @@ const speakerEditor = (() => {
     return Speakers.normalize(values, voices);
   }
 
-  function open(record) {
+  function open(record, { restoreDraft = true } = {}) {
     const mapped = Speakers.isMapped(record);
     document.getElementById('legacySettings').hidden = mapped;
     const note = document.getElementById('recordVoiceNote');
@@ -77,7 +77,7 @@ const speakerEditor = (() => {
       note.textContent = '舊課沒有逐人音色設定。下方選擇用於查找或明確補配，原音色未知。可另選舊錄音。';
       return;
     }
-    restore(forms[0], Array.isArray(record.speakers) ? record.speakers : []);
+    if (restoreDraft) restore(forms[0], Array.isArray(record.speakers) ? record.speakers : []);
     try {
       const roles = Speakers.normalize(record.speakers, voices);
       Speakers.checkDialogue(roles, record.lesson.dialogue);

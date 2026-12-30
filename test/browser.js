@@ -31,8 +31,9 @@ async function browser(t, origin) {
     '--remote-debugging-address=127.0.0.1', '--remote-debugging-port=0',
     '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--disable-audio-output', 'about:blank',
   ], {
-    windowsHide: true, stdio: 'ignore',
+    cwd: dir, windowsHide: true, stdio: 'ignore',
     env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, TEMP: dir, TMP: dir,
+      SystemDrive: dir, ProgramData: path.join(dir, 'ProgramData'),
       USERPROFILE: home, APPDATA: path.join(home, 'AppData', 'Roaming'), LOCALAPPDATA: local,
       HOME: home, TMPDIR: dir, XDG_CONFIG_HOME: dir, XDG_CACHE_HOME: dir },
   });
@@ -83,6 +84,19 @@ async function browser(t, origin) {
   }
   await run('speakerEditor.ready');
   await run('(' + install.toString() + ')()');
+  run.downloadMarkdown = async () => {
+    const downloads = path.join(dir, 'downloads');
+    fs.mkdirSync(downloads, { recursive: true });
+    await call('Browser.setDownloadBehavior', { behavior: 'allowAndName', downloadPath: downloads });
+    const existing = new Set(fs.readdirSync(downloads));
+    await run('btnDownloadMd.click()');
+    for (let i = 0; i < 200; i++) {
+      const name = fs.readdirSync(downloads).find(n => !existing.has(n) && /^[a-f0-9-]{36}$/i.test(n));
+      if (name) return fs.readFileSync(path.join(downloads, name));
+      await wait(30);
+    }
+    throw new Error('Markdown download timed out');
+  };
   run.closePage = async () => (await call('Target.closeTarget', { targetId })).success;
   run.size = (width, height) => call('Emulation.setDeviceMetricsOverride',
     { width, height, deviceScaleFactor: 1, mobile: false }, sessionId);

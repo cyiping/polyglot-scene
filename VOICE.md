@@ -29,7 +29,9 @@
 }
 ```
 
-文字模型只需要人物描述與 ID，兩人都必須出場，可連續發話。模型無權設定音色或錄音來源。存檔時由服務依 ID 填入 `lesson.dialogue[].speaker` 及 Markdown 的人物名。每課的 `lesson.json` 頂層保留 `speakers` 和 `recordings`。說話方式影響對話撰寫，也用於支援指令的 Speech 朗讀。Live 沿用逐字朗讀與字幕核對流程。
+文字模型只需要人物描述與 ID，兩人都必須出場，可連續發話。模型無權設定音色或錄音來源。原始教材 JSON 在同一物件重複使用 `speakerId`（含解碼後同名的跳脫鍵）會在存檔前拒收，回傳 HTTP 502 與 `X-Lesson-Write: not-started`。批次依原有進度補足缺額。單篇送出後仍可編輯下一篇人物，結果使用送出時的人物，只有開啟既有教材時才會將已存人物帶回編輯區。
+
+服務依 ID 填入 `lesson.dialogue[].speaker`。新課 Markdown 逐句列出 ID 與姓名，另列人物身分、說話方式、指定音色名稱及 ID。實際錄音依同課 JSON 登錄，開啟或播放舊課不改寫原檔。每課的 `lesson.json` 頂層保留 `speakers` 和 `recordings`。說話方式影響對話撰寫，也用於支援指令的 Speech 朗讀。Live 沿用逐字朗讀與字幕核對流程。
 
 以同源 JSON 送出 `POST /api/tts`。以下要求只讀教材第一句的已存錄音。
 
@@ -40,6 +42,7 @@
 * 必須帶該句的 `speakerId`。若附上文字、音色、模型、來源或 `expectedSpeakers`，須與已存內容相符。網頁會送出完整的兩人設定以偵測過期頁面，並核對回應的 `X-TTS-Lesson`、`X-TTS-Line`、`X-TTS-Speaker` 和下述音訊標頭。
 * `audio/v3/` 的快取識別包含格式版本、教材 ID、句次、人物 ID、完整兩人設定、服務來源、模型、語言、音色與文字。檔名第二段核對快取識別與 WAV 內容。只在檔案通過驗證後以同目錄暫存檔更新 JSON。配音不改寫索引或 Markdown。若 WAV 已成功保存但 JSON 寫入失敗，播放會提示未登錄。再次明確補配可連結同一份已核對的檔案，不再要求供應商生成。
 * `recordings` 以從 0 起算的句次為鍵。每筆含 `speakerId`、`voiceId`、`voiceName`、`provider`、`model`、`file`（相對課程目錄）、`sha256`（整份 WAV）及 `evidence`。`live-session` 表示核對過開、閉會話的回報，`speech-request` 只表明送出的參數。雜湊用途是確認檔案一致，無法證明真人聽感。
+* 單播、連播及補配都會比對實收 WAV 的 SHA-256 與當課該句的登錄。當頁尚無登錄時，另讀本機 `GET /api/lessons/<id>`，核對人物、原句、音色、來源與摘要後才更新當頁。回應中的 `unavailableRecordings` 僅提示檔案狀態，不寫回教材。已登錄但缺檔或檔案不符時，播放與補配均回 409。請核對並還原該筆原始錄音，再按播放。
 
 ### 舊課與純文字請求
 
@@ -95,5 +98,7 @@
 ```powershell
 node --test --test-concurrency=1 test/live.test.js test/socket.test.js test/tts.test.js test/browser.test.js test/voices.test.js test/speakers.test.js tests/levels.test.js tests/revision.test.js tests/consistency.test.js
 ```
+
+[雙人物續修測試](test/speaker-revision.test.js) 使用原始 JSON、同名同文對話、兩份假庫的實際 Markdown 下載、等長錯誤 WAV、登錄中斷和延遲送達的回應。可單獨執行 `node --test --test-concurrency=1 test/speaker-revision.test.js`。如需保留合成頁面、下載內容、請求計數與雜湊，請將 `PM66_R1_PROOF` 指向工作樹外新建的空目錄。
 
 [雙人物測試](test/speakers.test.js) 包含兩人同名同音、非交替發言、兩篇批次、關頁重開、無金鑰假庫、原音保留及寫入失敗。若需留存四張合成頁面截圖，可將 `PM66_EVIDENCE` 設為工作樹外新建的空目錄。測試只使用替身服務、合成音與隔離瀏覽器。包含舊版 MP3、兩種日語預設、新舊聲音的手選及播放、五個級別的批次配音、拒絕權限、壞檔與防重送。測試不含私人教材、供應商錄音或金鑰。

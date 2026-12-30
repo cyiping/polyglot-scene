@@ -48,7 +48,7 @@ function checkMarkdown(md, rec) {
   assert.ok(md.includes(rec.id) && md.includes(rec.scenario));
   assert.equal(md.match(/^\d+\. \*\*/gm)?.length, rec.turns);
   for (const [i, line] of rec.lesson.dialogue.entries()) {
-    assert.ok(md.includes(`${i + 1}. **${line.speaker}**：${line.ja}\n   - 讀音：${line.reading}\n   - 羅馬音：${line.romaji}\n   - 中文：${line.zh}`));
+    assert.ok(md.includes(`${i + 1}. **${line.speakerId} · ${line.speaker}**：${line.ja}\n   - 讀音：${line.reading}\n   - 羅馬音：${line.romaji}\n   - 中文：${line.zh}`));
   }
   for (const v of rec.lesson.vocab) {
     assert.ok(md.includes(`**${v.word}**（${v.reading}）：${v.meaning_zh} — ${v.note}`));
