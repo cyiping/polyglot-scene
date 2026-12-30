@@ -191,8 +191,8 @@ test('批次存後回覆不是有效路由編號就中斷，停送文字及媒�
       generated: sent.filter(c => c.url === '/v1/chat/completions' && !c.body.messages[1].content.startsWith('請產生')).length,
       json: files.filter(f => f.includes('lesson.json')).length, md: files.filter(f => f.includes('lesson.md')).length,
       index: added.length, images: sent.filter(c => c.url === '/v1/images/generations').length,
-      tts: sent.filter(c => c.url === '/v1/audio/speech').length,
-      cached: files.map(f => f.filter(name => name.endsWith('.mp3')).length),
+      tts: sent.filter(c => c.url === '/v1/live/sessions').length,
+      cached: files.map(f => f.filter(name => name.endsWith('.wav')).length),
       pictures: files.map(f => f.filter(name => name.startsWith('scene_')).length),
     };
     console.log('IDCASE', JSON.stringify({ fault, trigger, audio, image, ids, saved, added, stats, ui, posts }));

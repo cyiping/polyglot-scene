@@ -471,16 +471,18 @@
       <div class="row-2">
         <div>
           <label for="jpMaleVoice">👨 男聲配音</label>
-          <select id="jpMaleVoice">
-            <option value="onyx" selected>onyx（沉穩男聲）</option>
+          <select id="jpMaleVoice" autocomplete="off">
+            <option value="shida" selected>Shida（日語 · GPT-Live）</option>
+            <option value="onyx">onyx（沉穩男聲）</option>
             <option value="ash">ash（自然男聲）</option>
             <option value="echo">echo（清爽男聲）</option>
           </select>
         </div>
         <div>
           <label for="jpFemaleVoice">👩 女聲配音</label>
-          <select id="jpFemaleVoice">
-            <option value="shimmer" selected>shimmer（溫柔女聲）</option>
+          <select id="jpFemaleVoice" autocomplete="off">
+            <option value="harema" selected>Harema（日語 · GPT-Live）</option>
+            <option value="shimmer">shimmer（溫柔女聲）</option>
             <option value="coral">coral（親切女聲）</option>
             <option value="nova">nova（明亮女聲）</option>
           </select>
@@ -545,7 +547,7 @@
 
       <div id="jpEmptyState" class="empty-state">
         <h3>🇯🇵 日文擬真情境對話＋生圖</h3>
-        <p>生成的每份教材都會<strong>自動存檔</strong>到本機 <code>data/lessons/</code>，包含擬真日本實景照、男女聲快取 MP3、Markdown 筆記與歷史教材庫管理。</p>
+        <p>生成的每份教材都會<strong>自動存檔</strong>到本機 <code>data/lessons/</code>，包含擬真日本實景照、可選的男女聲錄音、Markdown 筆記與歷史教材庫管理。</p>
         <p>在左側按「一鍵生成」，或到上方「📚 歷史教材庫」開啟已存教材。</p>
       </div>
 
@@ -585,7 +587,8 @@
             <div class="card-header">
               <h3 class="card-title">💬 情境對話（男女配音）</h3>
               <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                <button id="btnPlayAll" class="small">▶ 全篇對話連播</button>
+                <button id="btnPlayAll" class="small">▶ 全篇連播</button>
+                <button id="btnFillAll" class="secondary small">補配全篇缺音</button>
                 <button id="btnStopAudio" class="secondary small" style="display:none;">⏹ 停止</button>
               </div>
             </div>
@@ -593,7 +596,7 @@
               <label><input type="checkbox" id="toggleReading" checked /> 顯示假名</label>
               <label><input type="checkbox" id="toggleRomaji" checked /> 顯示羅馬音</label>
               <label><input type="checkbox" id="toggleZh" checked /> 顯示中文</label>
-              <span style="color:var(--muted);">（點角色旁的 👨/👩 可即時切換男女聲）</span>
+              <span style="color:var(--muted);">點角色可切換男女聲。播放只讀本機錄音，補配會使用付費 AI 語音。</span>
             </div>
             <div id="jpDialogueList" class="dialogue-list"></div>
           </div>
@@ -662,7 +665,7 @@
     </div>
   </section>
 
-  <!-- ==================== TAB 3: 批次建庫 (N5/N4/N3 各 100 則) ==================== -->
+  <!-- ==================== TAB 3: 批次建庫 (N5～N1) ==================== -->
   <section id="view-batch" class="view block-view">
     <div class="card">
       <div class="card-header">
@@ -714,7 +717,7 @@
 
       <div class="toggle-row" style="margin-bottom:16px;">
         <label><input type="checkbox" id="batchGenImage" checked /> 同步生成擬真情境照</label>
-        <label><input type="checkbox" id="batchGenAudio" /> 同步預先生成並快取男女配音 MP3（會多花一點時間，也可留到點播時再自動快取）</label>
+        <label><input type="checkbox" id="batchGenAudio" /> 同步付費補配每句缺少的 AI 錄音（沿用日語頁所選音色，開始前再次確認）</label>
       </div>
 
       <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:14px;">
@@ -782,6 +785,7 @@
     </main>
   </section>
 
+  <script src="/narration.js"></script>
   <script>
     // ==================== 共用：分頁、字體縮放、狀態 ====================
     const keyBadge = document.getElementById('keyBadge');
@@ -803,6 +807,7 @@
     applyFontScale(fontScale);
 
     function switchTab(tabName) {
+      if (tabName !== 'jp') narration.stop();
       document.querySelectorAll('.tab-btn').forEach((b) => {
         b.classList.toggle('active', b.dataset.tab === tabName);
       });
@@ -822,7 +827,7 @@
         const data = await res.json();
         if (data.configured) {
           keyBadge.className = 'badge ok';
-          keyBadge.textContent = `已載入 Key (${data.maskedKey})`;
+          keyBadge.textContent = '已設定 API 金鑰';
         } else {
           keyBadge.className = 'badge warn';
           keyBadge.textContent = '尚未在 .env 設定 API Key';
@@ -838,8 +843,6 @@
     const jpLevel = document.getElementById('jpLevel');
     const jpTurns = document.getElementById('jpTurns');
     const jpStyle = document.getElementById('jpStyle');
-    const jpMaleVoice = document.getElementById('jpMaleVoice');
-    const jpFemaleVoice = document.getElementById('jpFemaleVoice');
     const jpTextModel = document.getElementById('jpTextModel');
     const jpImageModel = document.getElementById('jpImageModel');
     const jpImageSize = document.getElementById('jpImageSize');
@@ -851,8 +854,7 @@
     const btnDownloadImg = document.getElementById('btnDownloadImg');
     const btnDownloadMd = document.getElementById('btnDownloadMd');
     const btnFavCurrent = document.getElementById('btnFavCurrent');
-    const btnPlayAll = document.getElementById('btnPlayAll');
-    const btnStopAudio = document.getElementById('btnStopAudio');
+    const narration = createNarration(() => currentRecord, setJpBanner);
 
     const jpStatusBanner = document.getElementById('jpStatusBanner');
     const jpEmptyState = document.getElementById('jpEmptyState');
@@ -877,8 +879,9 @@
     const toggleZh = document.getElementById('toggleZh');
 
     let currentRecord = null;
-    let activeAudio = null;
-    let stopSequenceFlag = false;
+    let recordVersion = 0;
+    let navigation = 0;
+    const currentView = (record, version) => record === currentRecord && version === recordVersion;
 
     document.querySelectorAll('.preset-chip').forEach((chip) => {
       chip.addEventListener('click', () => {
@@ -909,119 +912,8 @@
     }
     [toggleReading, toggleRomaji, toggleZh].forEach((cb) => cb.addEventListener('change', applyDialogueVisibility));
 
-    function stopAllAudio() {
-      stopSequenceFlag = true;
-      if (activeAudio) {
-        activeAudio.pause();
-        activeAudio = null;
-      }
-      document.querySelectorAll('.dialogue-item.playing').forEach((el) => el.classList.remove('playing'));
-      btnStopAudio.style.display = 'none';
-      btnPlayAll.disabled = false;
-    }
-    btnStopAudio.addEventListener('click', stopAllAudio);
-
-    function scrollDialogueToItem(itemEl) {
-      if (!itemEl || !jpDialogueList) return;
-      const listRect = jpDialogueList.getBoundingClientRect();
-      const itemRect = itemEl.getBoundingClientRect();
-      const targetTop =
-        jpDialogueList.scrollTop +
-        (itemRect.top - listRect.top) -
-        jpDialogueList.clientHeight / 2 +
-        itemRect.height / 2;
-      jpDialogueList.scrollTo({
-        top: Math.max(0, targetTop),
-        behavior: 'smooth',
-      });
-    }
-
-    function playSingleLine(lineIndex, lineObj, btnEl, itemEl) {
-      return new Promise(async (resolve) => {
-        if (activeAudio) {
-          activeAudio.pause();
-          activeAudio = null;
-        }
-        const origLabel = btnEl ? btnEl.textContent : '';
-        if (btnEl) {
-          btnEl.disabled = true;
-          btnEl.textContent = '🔊 載入...';
-        }
-        if (itemEl) {
-          itemEl.classList.add('playing');
-          scrollDialogueToItem(itemEl);
-        }
-        try {
-          const res = await fetch('/api/tts', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              text: lineObj.ja || '',
-              gender: lineObj.gender || 'female',
-              maleVoice: jpMaleVoice.value,
-              femaleVoice: jpFemaleVoice.value,
-              lessonId: currentRecord?.id || null,
-              lineIndex,
-            }),
-          });
-          if (!res.ok) {
-            const err = await res.json().catch(() => ({}));
-            throw new Error(err.error || '語音生成失敗');
-          }
-          const cacheHit = res.headers.get('X-TTS-Cache') === 'HIT';
-          const voiceUsed = res.headers.get('X-TTS-Voice') || '';
-          const blob = await res.blob();
-          const url = URL.createObjectURL(blob);
-          activeAudio = new Audio(url);
-          if (btnEl) btnEl.textContent = cacheHit ? `⚡ 播放中 (${voiceUsed})` : `🔊 播放中 (${voiceUsed})`;
-
-          const cleanup = () => {
-            if (btnEl) {
-              btnEl.textContent = cacheHit ? '⚡ 朗讀 (已快取)' : '🔊 朗讀 (已快取)';
-              btnEl.disabled = false;
-            }
-            if (itemEl) itemEl.classList.remove('playing');
-            URL.revokeObjectURL(url);
-            resolve(true);
-          };
-          activeAudio.onended = cleanup;
-          activeAudio.onerror = cleanup;
-          await activeAudio.play();
-        } catch (err) {
-          setJpBanner('error', `語音朗讀失敗：${err.message}`);
-          if (btnEl) {
-            btnEl.textContent = origLabel || '🔊 朗讀';
-            btnEl.disabled = false;
-          }
-          if (itemEl) itemEl.classList.remove('playing');
-          resolve(false);
-        }
-      });
-    }
-
-    btnPlayAll.addEventListener('click', async () => {
-      const dialogue = currentRecord?.lesson?.dialogue || [];
-      if (!dialogue.length) return;
-      stopAllAudio();
-      stopSequenceFlag = false;
-      btnPlayAll.disabled = true;
-      btnStopAudio.style.display = 'inline-block';
-
-      const items = jpDialogueList.querySelectorAll('.dialogue-item');
-      for (let i = 0; i < dialogue.length; i++) {
-        if (stopSequenceFlag) break;
-        const itemEl = items[i];
-        const btnEl = itemEl?.querySelector('.tts-btn');
-        scrollDialogueToItem(itemEl);
-        const ok = await playSingleLine(i, dialogue[i], btnEl, itemEl);
-        if (!ok || stopSequenceFlag) break;
-        await new Promise((r) => setTimeout(r, 350));
-      }
-      btnPlayAll.disabled = false;
-      btnStopAudio.style.display = 'none';
-    });
-
     function renderImages(record) {
+      const version = recordVersion;
       const images = record?.images || [];
       const activeUrl = record?.coverImage || images[images.length - 1]?.url || null;
 
@@ -1048,7 +940,7 @@
           wrap.appendChild(tImg);
 
           wrap.addEventListener('click', async () => {
-            if (!currentRecord) return;
+            if (!currentView(record, version)) return;
             currentRecord.coverImage = imgObj.url;
             renderImages(currentRecord);
             await fetch(`/api/lessons/${currentRecord.id}`, {
@@ -1065,15 +957,18 @@
           del.title = '刪除此版本圖片';
           del.addEventListener('click', async (e) => {
             e.stopPropagation();
-            if (!currentRecord || !confirm('確定要刪除這張圖片？')) return;
+            if (!currentView(record, version) || !confirm('確定要刪除這張圖片？')) return;
             const res = await fetch(`/api/lessons/${currentRecord.id}`, {
               method: 'PATCH',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ deleteImageUrl: imgObj.url }),
             });
             if (res.ok) {
-              currentRecord = await res.json();
-              renderImages(currentRecord);
+              const saved = await res.json();
+              if (!currentView(record, version) || saved.id !== record.id) return;
+              record.images = saved.images;
+              record.coverImage = saved.coverImage;
+              renderImages(record);
               loadLibraryCount();
             }
           });
@@ -1084,7 +979,8 @@
     }
 
     function renderRecord(record) {
-      stopAllAudio();
+      narration.reset();
+      recordVersion++;
       currentRecord = record;
       const lesson = record.lesson || {};
       jpEmptyState.style.display = 'none';
@@ -1099,6 +995,7 @@
       jpTitleZh.textContent = `${record.levelView?.label || record.levelCode || ''} ｜ ${lesson.title_zh || ''}`;
       jpSettingZh.textContent = lesson.setting_zh || '';
       jpImagePrompt.value = lesson.image_prompt || '';
+      btnFavCurrent.disabled = false;
       btnFavCurrent.textContent = record.favorite ? '★ 已收藏' : '☆ 收藏';
 
       renderImages(record);
@@ -1119,32 +1016,12 @@
         tag.textContent = line.speaker || '角色';
 
         const gBtn = document.createElement('button');
-        const isMale = line.gender === 'male';
-        gBtn.className = `gender-btn ${isMale ? 'male' : 'female'}`;
-        gBtn.textContent = isMale ? '👨 男聲' : '👩 女聲';
-        gBtn.title = '點擊切換男聲／女聲';
-        gBtn.addEventListener('click', async () => {
-          const nextGender = line.gender === 'male' ? 'female' : 'male';
-          line.gender = nextGender;
-          gBtn.className = `gender-btn ${nextGender}`;
-          gBtn.textContent = nextGender === 'male' ? '👨 男聲' : '👩 女聲';
-          if (currentRecord?.id) {
-            await fetch(`/api/lessons/${currentRecord.id}`, {
-              method: 'PATCH',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ lineIndex: idx, gender: nextGender }),
-            });
-          }
-        });
-
         sGroup.append(tag, gBtn);
-
-        const ttsBtn = document.createElement('button');
-        ttsBtn.className = 'secondary small tts-btn';
-        ttsBtn.textContent = '🔊 朗讀';
-        ttsBtn.addEventListener('click', () => playSingleLine(idx, line, ttsBtn, item));
-
-        top.append(sGroup, ttsBtn);
+        const actions = document.createElement('div');
+        actions.className = 'speaker-group';
+        actions.style.flexWrap = 'wrap';
+        narration.bind(record, idx, item, actions, gBtn);
+        top.append(sGroup, actions);
 
         const ja = document.createElement('div');
         ja.className = 'ja-line';
@@ -1194,17 +1071,24 @@
     }
 
     btnFavCurrent.addEventListener('click', async () => {
-      if (!currentRecord) return;
-      const nextFav = !currentRecord.favorite;
-      const res = await fetch(`/api/lessons/${currentRecord.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ favorite: nextFav }),
-      });
-      if (res.ok) {
-        currentRecord = await res.json();
-        btnFavCurrent.textContent = currentRecord.favorite ? '★ 已收藏' : '☆ 收藏';
+      const record = currentRecord, version = recordVersion;
+      if (!record || btnFavCurrent.disabled) return;
+      btnFavCurrent.disabled = true;
+      try {
+        const res = await fetch('/api/lessons/' + record.id, {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ favorite: !record.favorite }),
+        });
+        const saved = await res.json();
+        if (!currentView(record, version)) return;
+        if (!res.ok || saved.id !== record.id) throw new Error();
+        record.favorite = saved.favorite;
+        btnFavCurrent.textContent = record.favorite ? '★ 已收藏' : '☆ 收藏';
         loadLibraryCount();
+      } catch {
+        if (currentView(record, version)) setJpBanner('error', '收藏更新未確認。');
+      } finally {
+        if (currentView(record, version)) btnFavCurrent.disabled = false;
       }
     });
 
@@ -1237,6 +1121,7 @@
     }
 
     async function generateLessonText() {
+      const request = ++navigation;
       const scenario = jpScenario.value.trim();
       if (!scenario) {
         setJpBanner('error', '請先輸入教學情境描述！');
@@ -1259,6 +1144,7 @@
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
       const elapsed = ((performance.now() - t0) / 1000).toFixed(2);
+      if (request !== navigation) return null;
       checkLessonRecord(data.record, settings);
       jpStatTextTime.textContent = `${elapsed} 秒`;
       renderRecord(data.record);
@@ -1267,6 +1153,7 @@
     }
 
     async function generateSceneImage() {
+      const record = currentRecord, version = recordVersion;
       const prompt = jpImagePrompt.value.trim();
       if (!prompt) {
         setJpBanner('error', '生圖 Prompt 不能為空');
@@ -1289,6 +1176,7 @@
         }),
       });
       const data = await res.json().catch(() => ({}));
+      if (!currentView(record, version)) return;
       if (!res.ok) {
         jpImageFrame.innerHTML = `<div class="image-placeholder" style="color:#fca5a5;">生圖失敗：${data.error || res.statusText}</div>`;
         throw new Error(data.error || `HTTP ${res.status}`);
@@ -1297,8 +1185,10 @@
       jpStatImgTime.textContent = `${elapsed} 秒`;
 
       if (data.record) {
-        currentRecord = data.record;
-        renderImages(currentRecord);
+        if (data.record.id !== record.id) return;
+        record.images = data.record.images;
+        record.coverImage = data.record.coverImage;
+        renderImages(record);
       } else {
         const src = data.url || `data:image/png;base64,${data.b64_json}`;
         jpImageFrame.innerHTML = `<img src="${src}" alt="日文擬真情境照" />`;
@@ -1502,9 +1392,12 @@
     }
 
     async function openLessonById(id) {
+      const request = ++navigation;
+      narration.stop();
       const res = await fetch(`/api/lessons/${id}`);
       if (!res.ok) return;
       const rec = await res.json();
+      if (request !== navigation || rec.id !== id) return;
       renderRecord(rec);
       jpScenario.value = rec.scenario || '';
       jpLevel.value = jpLevels.get(rec.levelView.code) || '';
@@ -1537,6 +1430,7 @@
 
     let batchRunning = false;
     let batchStopRequested = false;
+    let batchController;
 
     function logBatch(msg) {
       const now = new Date().toLocaleTimeString('zh-TW', { hour12: false });
@@ -1546,6 +1440,7 @@
 
     btnStopBatch.addEventListener('click', () => {
       batchStopRequested = true;
+      batchController?.abort();
       btnStopBatch.disabled = true;
       logBatch('⏸ 已要求停止，等待目前請求結束，不再發出新的生成請求。');
     });
@@ -1577,31 +1472,32 @@
       }
 
       if (options.audio && !batchStopRequested) {
-        try {
-          logBatch(`   🔊 預先快取男女配音 (${rec.lesson.dialogue.length} 句)...`);
-          for (const [lineIndex, line] of rec.lesson.dialogue.entries()) {
-            if (batchStopRequested) return failed;
-            const res = await fetch('/api/tts', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                text: line.ja,
-                gender: line.gender || 'female',
-                maleVoice: options.maleVoice,
-                femaleVoice: options.femaleVoice,
-                lessonId: rec.id,
-                lineIndex,
-              }),
-            });
-            if (!res.ok) throw new Error(`第 ${lineIndex + 1} 句 HTTP ${res.status}`);
+        let success = 0, errors = 0;
+        const lines = rec.lesson.dialogue;
+        for (let index = 0; index < lines.length && !batchStopRequested; index++) {
+          const line = lineRequest(rec, index, options.voices);
+          try {
+            const { cache } = await requestAudio(line, true, batchController.signal);
+            success++;
             options.audioSuccess++;
+            logBatch('第 ' + (index + 1) + ' 句 · ' + line.voice + (cache === 'HIT' ? ' 沿用已存錄音' : ' 已補配'));
+          } catch (err) {
+            failed = true;
+            errors++;
+            options.audioFailed++;
+            logBatch('第 ' + (index + 1) + ' 句 · ' + line.voice + ' 未完成。' + (batchStopRequested ? '已取消。' : err.message));
+            // A wrong reading leaves the rest of this lesson unconfirmed.
+            // A corrupt file only affects one line. Shared failures stop the batch.
+            if (err.code === 'transcript') break;
+            if (!['missing', 'corrupt', 'mp3', 'short', 'silent', 'noise', 'pcm', 'tail', 'line'].includes(err.code)) {
+              batchStopRequested = true;
+            }
           }
-          logBatch('   ✅ 語音快取完成');
-        } catch (err) {
-          failed = true;
-          options.audioFailed++;
-          logBatch(`   ⚠️ 語音快取失敗（已保留文字教材）：${err.message}`);
         }
+        const skipped = lines.length - success - errors;
+        options.audioSkipped += skipped;
+        logBatch('配音成功 ' + success + ' 句，失敗 ' + errors + ' 句，未處理 ' + skipped + ' 句。');
+        if (skipped) failed = true;
       }
       return failed;
     }
@@ -1628,10 +1524,17 @@
       const style = batchStyle.value;
       const media = {
         image: batchGenImage.checked, audio: batchGenAudio.checked,
-        audioSuccess: 0, audioFailed: 0,
+        audioSuccess: 0, audioFailed: 0, audioSkipped: 0,
         imageModel: jpImageModel.value, size: jpImageSize.value, quality: batchQuality.value,
-        maleVoice: jpMaleVoice.value, femaleVoice: jpFemaleVoice.value,
+        voices: chosenVoices(),
       };
+      if (media.audio && !confirm('啟用本批付費配音？' + levelCode + ' 共 ' + totalTarget +
+          ' 則，每則 ' + turns + ' 句，最多 ' + totalTarget * turns + ' 句。女聲 ' + media.voices.female +
+          '、男聲 ' + media.voices.male + '。已存的相符錄音會沿用，送出後停止仍可能計費。')) {
+        batchProgressText.textContent = '已取消，未送出。';
+        return;
+      }
+      batchController = new AbortController();
       const controls = [btnStartBatch, batchLevel, batchCount, batchStyle, batchQuality, batchGenImage, batchGenAudio];
       controls.forEach((el) => { el.disabled = true; });
       batchRunning = true;
@@ -1647,7 +1550,8 @@
         batchProgressBar.style.width = `${Math.round((completed / totalTarget) * 100)}%`;
         const saved = pending ? `已確認 ${completed} / ${totalTarget}，待核對 1 則，請先查教材庫` : `已存檔 ${completed} / ${totalTarget}`;
         batchProgressText.textContent = `${status}（${levelCode}）${saved}，文字失敗 ${failed} 則，媒體失敗 ${mediaFailed} 則`;
-        if (media.audio) batchAudioText.textContent = `配音成功 ${media.audioSuccess} 句，失敗 ${media.audioFailed} 句`;
+        if (media.audio) batchAudioText.textContent = `配音成功 ${media.audioSuccess} 句，失敗 ${media.audioFailed} 句` +
+          (media.audioSkipped ? `，未處理 ${media.audioSkipped} 句` : '');
       }
 
       showProgress('進行中');
@@ -1718,6 +1622,7 @@
           await loadLibrary();
         }
       } finally {
+        batchController = null;
         batchRunning = false;
         controls.forEach((el) => { el.disabled = false; });
         btnStopBatch.disabled = true;

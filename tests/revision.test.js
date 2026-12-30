@@ -221,8 +221,8 @@ test('批次只在確認未存時補量', async (t) => {
     const plans = prompts.filter((text) => text.startsWith('請產生')).map((text) => Number(text.match(/請產生 (\d+)/)[1]));
     const stats = { plans, generated: prompts.length - plans.length,
       json: files.filter((f) => f.includes('lesson.json')).length, md: files.filter((f) => f.includes('lesson.md')).length,
-      index: added.length, tts: sent.filter((x) => x.url === '/v1/audio/speech').length,
-      cached: files.flat().filter((name) => name.endsWith('.mp3')).length };
+      index: added.length, tts: sent.filter((x) => x.url === '/v1/live/sessions').length,
+      cached: files.flat().filter((name) => name.endsWith('.wav')).length };
     log('BATCH', { name, initial, statuses, stats, ids, added, result, log: await run('batchLog.textContent') });
     replies.length = 0; // 退修前可能加送補量請求，未取用的備用回應不可混入下一案。
     assert.equal(stats.generated, statuses.length);
@@ -294,7 +294,7 @@ test('批次只在確認未存時補量', async (t) => {
   });
 
   await t.test('配音按句獨立計算，九次送出八句成功一句失敗仍存三份教材', async () => {
-    const out = await batch('audio', [plan(3),ok(),{},{},{},{},ok(),fail,ok(),{},{},{},{}], { audio: true });
+    const out = await batch('audio', [plan(3),ok(),{},{},{},{},ok(),{ mismatch:true },ok(),{},{},{},{}], { audio: true });
     assert.deepEqual(out.stats, { plans:[3],generated:3,json:3,md:3,index:3,tts:9,cached:8 });
     assert.match(out.result.text, /3 \/ 3.*文字失敗 0.*媒體失敗 1/);
     assert.match(out.result.audio, /配音成功 8 句.*失敗 1 句/);

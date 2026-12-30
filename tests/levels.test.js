@@ -397,19 +397,21 @@ test('日語分級離線驗收', async (t) => {
   await t.test('圖片或配音失敗另計，文字教材不重建，原有男女配音與本機快取仍可使用', async () => {
     const previous = json('index.json').length;
     replies.push(topics(3), entry('N1', 4), { error: true }, {}, {}, {}, {},
-      entry('N1', 4), {}, { error: true }, entry('N1', 4), {}, {}, {}, {}, {});
+      entry('N1', 4), {}, { mismatch: true }, entry('N1', 4), {}, {}, {}, {}, {});
     const before = await begin('N1', 4, 3, true, true);
     await finish('文字目標已達成', 3, 3, 0, 2);
     verifyNew('N1', 3, previous);
-    const media = calls.slice(before).filter((call) => call.url === '/v1/audio/speech');
+    const media = calls.slice(before).filter((call) => call.url === '/v1/live/sessions');
     assert.equal(media.length, 9);
+    assert.ok(media.every(call => call.body.model === 'gpt-live-1.2'));
+    assert.equal(calls.slice(before).filter(call => call.url === '/v1/audio/speech').length, 0);
     assert.deepEqual(media.slice(-4).map((call) => [call.body.voice, call.body.input]),
-      sample('N1', 4).dialogue.map((line) => [line.gender === 'male' ? 'onyx' : 'shimmer', line.ja]));
+      sample('N1', 4).dialogue.map((line) => [line.gender === 'male' ? 'shida' : 'harema', line.ja]));
     const rec = json('lessons', json('index.json')[0].id, 'lesson.json');
     assert.equal(rec.images.length, 1);
-    assert.equal(fs.readdirSync(data('lessons', rec.id, 'audio')).length, 4);
+    assert.equal(fs.readdirSync(data('lessons', rec.id, 'audio', 'v2')).filter(name => name.endsWith('.wav')).length, 4);
     const n = calls.length;
-    assert.equal(await run(`fetch('/api/tts', {method:'POST', body:JSON.stringify({
+    assert.equal(await run(`fetch('/api/tts', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({
       text:'${rec.lesson.dialogue[0].ja}', gender:'male', lessonId:'${rec.id}', lineIndex:0
     })}).then(res => res.headers.get('X-TTS-Cache'))`), 'HIT');
     assert.equal(calls.length, n);
