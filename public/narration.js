@@ -267,6 +267,12 @@ function createNarration(getRecord, show) {
         }
       }
       let created = 0;
+      const workspace = list.closest('.jp-workspace');
+      const card = list.closest('.dialogue-card');
+      if (workspace && card) {
+        const cardTop = card.getBoundingClientRect().top - workspace.getBoundingClientRect().top;
+        workspace.scrollTo({ top: Math.max(0, workspace.scrollTop + cardTop - 12), behavior: 'smooth' });
+      }
       for (const { item, request, current } of tasks) {
         op.signal.throwIfAborted();
         current();
@@ -274,7 +280,7 @@ function createNarration(getRecord, show) {
         const label = '第 ' + (request.lineIndex + 1) + ' 句 · ' + voiceName(request.voice);
         show('info', label + (generate ? ' 配音檢查中…' : ' 載入中…'));
         const top = item.getBoundingClientRect().top - list.getBoundingClientRect().top;
-        list.scrollTo({ top: list.scrollTop + top - (list.clientHeight - item.clientHeight) / 2, behavior: 'smooth' });
+        list.scrollTo({ top: Math.max(0, list.scrollTop + top - 2), behavior: 'smooth' });
         const record = getRecord();
         try {
           const { blob, cache, recording } = await requestAudio(
