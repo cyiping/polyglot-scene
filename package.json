@@ -4,6 +4,7 @@
   "description": "Polyglot Scene — 多語擬真實景對話與語音教材生成工坊",
   "private": true,
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test --test-concurrency=1 test/live.test.js test/socket.test.js test/tts.test.js test/browser.test.js test/voices.test.js test/speakers.test.js test/speaker-revision.test.js test/recording-evidence.test.js tests/levels.test.js tests/revision.test.js tests/consistency.test.js"
   }
 }
