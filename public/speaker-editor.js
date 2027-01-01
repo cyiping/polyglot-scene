@@ -72,16 +72,17 @@ const speakerEditor = (() => {
     const mapped = Speakers.isMapped(record);
     document.getElementById('legacySettings').hidden = mapped;
     const note = document.getElementById('recordVoiceNote');
+    const notice = record.unmatchedAudio ? ' 本課有未對應音檔，待查。' : '';
     if (!mapped) {
       restore(forms[0], Speakers.defaults);
-      note.textContent = '舊課沒有逐人音色設定。下方選擇用於查找或明確補配，原音色未知。可另選舊錄音。';
+      note.textContent = '舊課沒有逐人音色設定。下方選擇用於查找或明確補配。快取參數與舊檔名無法證明原選或實際音色。' + notice;
       return;
     }
     if (restoreDraft) restore(forms[0], Array.isArray(record.speakers) ? record.speakers : []);
     try {
       const roles = Speakers.normalize(record.speakers, voices);
       Speakers.checkDialogue(roles, record.lesson.dialogue);
-      note.textContent = '播放與補配依本課已存人物。編輯區的變更只用於下次生成新課。';
+      note.textContent = '播放與補配依本課已存人物。指定音色不代表已有錄音。編輯區的變更只用於下次生成新課。' + notice;
     } catch (err) {
       note.textContent = '人物或音色未知，已停止配音。' + err.message;
     }

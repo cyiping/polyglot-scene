@@ -2,7 +2,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { createTts, legacyVoices, voiceCatalog } = require('./lib/tts');
+const { createTts, legacyVoices, voiceCatalog, recordingView } = require('./lib/tts');
 const Speakers = require('./public/speakers');
 const { VoiceError } = require('./lib/audio');
 
@@ -505,18 +505,11 @@ async function handle(req, res, app) {
       const record = loadLessonRecord(lessonMatch[1]);
       if (!record) return sendJson(res, 404, { error: '找不到此教材' });
       const view = forDisplay(record);
-      // Only a display hint. Playback still checks the cache and the registered digest.
-      if (Speakers.isMapped(record)) {
-        view.unavailableRecordings = [];
-        for (const [index, saved] of Object.entries(record.recordings || {})) {
-          const file = saved?.file;
-          if (typeof file !== 'string' || !/^audio\/v3\/[a-f0-9]{64}\.[a-f0-9]{64}\.wav$/.test(file) ||
-              !fs.lstatSync(path.join(LESSONS_DIR, lessonMatch[1], file), { throwIfNoEntry: false })?.isFile()) {
-            view.unavailableRecordings.push(Number(index));
-          }
-        }
-      }
-      return sendJson(res, 200, { ...view, legacyVoices: legacyVoices(LESSONS_DIR, record) });
+      if (record.id !== lessonMatch[1]) return sendJson(res, 409, { error: '教材編號不符，請核對原檔。' });
+      // Display hints are never saved. Playback independently checks the current file.
+      return sendJson(res, 200, {
+        ...view, ...recordingView(LESSONS_DIR, record), legacyVoices: legacyVoices(LESSONS_DIR, record),
+      });
     }
 
     // 6. 更新單筆教材（收藏、更換封面圖、更新角色性別、更新 Prompt 等）

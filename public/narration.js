@@ -32,6 +32,29 @@ function lineRequest(record, index, legacyVoice) {
   };
 }
 
+// Use the same target as the play button, including the model. Merely changing
+// a selector must never promote a different cache entry to this recording.
+function legacyTarget(record, index, request) {
+  const option = speakerEditor.catalog().find(v => v.voiceId === request.voice);
+  const hint = record.recordingHints?.[index];
+  if (hint?.unreadable) return { review: true, label: '快取目錄待查 · 原選音色未知' };
+  const cache = hint?.cache || [];
+  const match = cache.find(c => c.gender === request.gender && c.voice === request.voice && c.model === option?.model);
+  const notes = [];
+  if (match?.verified) notes.push('已核對 v2 快取參數 · ' + voiceName(match.voice));
+  else if (match) notes.push('查找目標的快取有疑義，待查');
+  else if (cache.length || record.legacyVoices?.[index]?.length) notes.push('開課時未核到相符的 v2 快取');
+  const other = cache.filter(c => c !== match && c.verified);
+  if (other.length) {
+    const labels = other.map(c => voiceName(c.voice) + '（' + (c.gender === 'male' ? '男聲' : '女聲') + '查找，' + c.model + '）');
+    notes.push('其他查找參數有快取 · ' + labels.join('、'));
+  }
+  if (cache.some(c => c !== match && !c.verified)) notes.push('另有快取待查');
+  if (record.legacyVoices?.[index]?.length) notes.push('舊錄音按鈕僅標示 MP3 檔名');
+  notes.push('原選音色未知');
+  return { review: Boolean(match && !match.verified), label: notes.join(' · ') };
+}
+
 function matchesRecording(saved, role, option) {
   return saved?.speakerId === role.speakerId && saved.voiceId === role.voiceId &&
     saved.voiceName === role.voiceName && saved.provider === option.provider && saved.model === option.model &&
@@ -140,6 +163,7 @@ function createNarration(getRecord, show) {
   const fillAll = document.getElementById('btnFillAll');
   const stopButton = document.getElementById('btnStopAudio');
   let operation, version = 0;
+  const repaint = new WeakMap();
 
   function controls() {
     stopButton.style.display = operation ? 'inline-block' : 'none';
@@ -166,6 +190,9 @@ function createNarration(getRecord, show) {
     const record = getRecord();
     const item = list.children[index];
     const request = lineRequest(record, index, legacyVoice);
+    if (!request.speakerId && !legacyVoice && legacyTarget(record, index, request).review) {
+      throw new Error('本句快取無法唯一核對，請先確認原錄音。');
+    }
     const token = version;
     function current() {
       const active = getRecord();
@@ -212,7 +239,7 @@ function createNarration(getRecord, show) {
         list.scrollTo({ top: list.scrollTop + top - (list.clientHeight - item.clientHeight) / 2, behavior: 'smooth' });
         const record = getRecord();
         try {
-          const { blob, cache, provider, recording } = await requestAudio(
+          const { blob, cache, recording } = await requestAudio(
             request, generate, op.signal, record.recordings?.[request.lineIndex]);
           op.signal.throwIfAborted();
           current();
@@ -226,8 +253,8 @@ function createNarration(getRecord, show) {
             }
             info.textContent = recordingLabel(role, recording.provider);
           } else {
-            info.textContent = request.legacy ? '舊檔名 · ' + request.voice :
-              (provider === 'openai-live' ? 'Live 錄音 · ' : 'Speech 請求音色 · ') + request.voice;
+            info.textContent = (request.legacy ? 'MP3 舊檔名 · ' : 'v2 快取參數 · ') +
+              voiceName(request.voice) + ' · 原選音色未知';
           }
           if (!generate) {
             show('info', label + (request.legacy ? ' 播放舊錄音' : ' 播放已存錄音'));
@@ -258,12 +285,13 @@ function createNarration(getRecord, show) {
     }
   }
 
-  const unavailableLabel = '已登錄但缺檔或不符，目前無法播放，請核對或還原原錄音。';
+  const unavailableLabel = '待查 · 已登錄但缺檔或不符，目前無法播放，請核對或還原原錄音。';
 
   function bind(record, index, item, group, genderButton) {
     const token = version;
     const line = record.lesson.dialogue[index];
     const valid = () => token === version && record === getRecord() && list.children[index] === item;
+    let playHint;
     if (Speakers.isMapped(record)) {
       item.dataset.speakerId = line.speakerId || '';
       genderButton.className = 'recording-info';
@@ -272,25 +300,33 @@ function createNarration(getRecord, show) {
         const role = Speakers.forLine(request.expectedSpeakers, line);
         const saved = record.recordings?.[index];
         const option = speakerEditor.catalog().find(v => v.voiceId === role.voiceId);
-        genderButton.textContent = record.unavailableRecordings?.includes(index) ? unavailableLabel
-          : matchesRecording(saved, role, option) ? recordingLabel(role, saved.provider)
-          : saved ? '錄音資料不符，音色未知' : '指定 ' + role.voiceName + ' · 尚無錄音';
+        playHint = '只查找本課第 ' + (index + 1) + ' 句 · ' + role.speakerId + ' · ' + role.voiceName;
+        const selection = '指定 ' + role.voiceName + ' · ';
+        let label;
+        if (record.unavailableRecordings?.includes(index)) label = selection + unavailableLabel;
+        else if (matchesRecording(saved, role, option)) label = recordingLabel(role, saved.provider);
+        else if (saved) label = selection + '錄音資料不符，音色未知，待查';
+        else label = selection + (record.recordingHints?.[index]?.unlinked ? '有未登錄的快取，待查' : '未登錄錄音');
+        genderButton.textContent = label;
       } catch (err) {
-        genderButton.textContent = '音色未知 · ' + err.message;
+        genderButton.textContent = '音色未知，待查 · ' + err.message;
         return;
       }
     } else {
       const info = document.createElement('span');
       info.className = 'recording-info';
-      info.textContent = '舊音色／未知';
       genderButton.after(info);
       function paint() {
         const gender = line.gender === 'male' ? 'male' : 'female';
         genderButton.className = 'gender-btn ' + gender;
         genderButton.dataset.gender = gender;
-        paintVoice(genderButton);
+        const request = lineRequest(record, index);
+        genderButton.textContent = '查找 ' + (gender === 'male' ? '男聲' : '女聲') + ' · ' + voiceName(request.voice);
+        const target = legacyTarget(record, index, request);
+        info.textContent = target.label;
+        play.title = target.review ? '待查，暫停播放' : '只查找本句的 v2 快取 · ' + voiceName(request.voice);
       }
-      paint();
+      repaint.set(genderButton, paint);
       genderButton.title = '只切換這一句的查找目標，不改檔';
       genderButton.addEventListener('click', () => {
         if (!valid() || operation) return;
@@ -306,21 +342,19 @@ function createNarration(getRecord, show) {
       btn.textContent = label;
       btn.addEventListener('click', () => { if (valid()) run(generate, index, legacyVoice); });
       group.appendChild(btn);
+      return btn;
     }
-    button('tts-btn', '▶ 播放', false);
+    const play = button('tts-btn', '▶ 播放', false);
+    if (playHint) play.title = playHint;
+    else repaint.get(genderButton)();
     button('fill-btn', '補配本句', true);
     for (const voice of Speakers.isMapped(record) ? [] : record.legacyVoices?.[index] || []) {
-      button('legacy-btn', '舊錄音 · ' + voice, false, voice);
+      button('legacy-btn', '舊錄音 · ' + voice, false, voice).title = '只播放本句的舊 MP3，檔名不能證明實際音色';
     }
   }
 
   function recordingLabel(role, provider) {
-    return role.voiceName + (provider === 'openai-live' ? ' · Live 會話紀錄' : ' · Speech 請求音色');
-  }
-
-  function paintVoice(button) {
-    const gender = button.dataset.gender;
-    button.textContent = '查找 ' + (gender === 'male' ? '男聲' : '女聲') + ' · ' + voiceName(chosenVoices()[gender]);
+    return '已登錄 ' + role.voiceName + (provider === 'openai-live' ? ' · Live 會話紀錄' : ' · Speech 請求音色');
   }
 
   playAll.addEventListener('click', () => run(false));
@@ -329,7 +363,7 @@ function createNarration(getRecord, show) {
   for (const id of ['jpMaleVoice', 'jpFemaleVoice']) {
     document.getElementById(id).addEventListener('change', () => {
       stop();
-      list.querySelectorAll('.gender-btn').forEach(paintVoice);
+      list.querySelectorAll('.gender-btn').forEach(button => repaint.get(button)?.());
     });
   }
   window.addEventListener('pagehide', stop);
