@@ -32,27 +32,47 @@ function lineRequest(record, index, legacyVoice) {
   };
 }
 
-// Use the same target as the play button, including the model. Merely changing
-// a selector must never promote a different cache entry to this recording.
+// Lookup observations expire with the open record. Never mutate the saved
+// choices or reuse a result from another library with the same lesson ID.
+const legacyObservations = new WeakMap();
+
+function legacySpec({ voice, gender, text, model, provider, language = 'ja' }) {
+  const option = speakerEditor.catalog().find(v => v.voiceId === voice);
+  return { provider: provider ?? option?.provider, model: model ?? option?.model, voice, language, gender, text };
+}
+
 function legacyTarget(record, index, request) {
-  const option = speakerEditor.catalog().find(v => v.voiceId === request.voice);
   const hint = record.recordingHints?.[index];
   if (hint?.unreadable) return { review: true, label: '快取目錄待查 · 原選音色未知' };
-  const cache = hint?.cache || [];
-  const match = cache.find(c => c.gender === request.gender && c.voice === request.voice && c.model === option?.model);
+  const spec = legacySpec(request);
+  const owners = Speakers.legacyCandidates(record, spec);
+  const unique = owners.length === 1 && owners[0] === index;
+  const entries = new Map();
+  for (const c of hint?.cache || []) {
+    entries.set(Speakers.legacyCacheInput(legacySpec({ ...c, text: request.text })), c);
+  }
+  for (const [key, c] of legacyObservations.get(record) || []) {
+    if (Speakers.legacyCacheInput({ ...c, text: request.text }) === key) entries.set(key, c);
+  }
+  const match = entries.get(Speakers.legacyCacheInput(spec));
+  const cache = [...entries.values()];
+  // An empty listing still permits a read-only lookup. A miss is not evidence
+  // of a recording and must not prevent checking a restored file later.
+  const review = Boolean(match && !match.missing && (!match.verified || !unique));
   const notes = [];
-  if (match?.verified) notes.push('已核對 v2 快取參數 · ' + voiceName(match.voice));
-  else if (match) notes.push('查找目標的快取有疑義，待查');
+  if (review) notes.push('查找目標的快取有疑義，待查');
+  else if (match?.missing) notes.push('目前查無相符的 v2 快取');
+  else if (match?.verified) notes.push('已核對 v2 快取參數 · ' + voiceName(match.voice));
   else if (cache.length || record.legacyVoices?.[index]?.length) notes.push('開課時未核到相符的 v2 快取');
   const other = cache.filter(c => c !== match && c.verified);
   if (other.length) {
     const labels = other.map(c => voiceName(c.voice) + '（' + (c.gender === 'male' ? '男聲' : '女聲') + '查找，' + c.model + '）');
     notes.push('其他查找參數有快取 · ' + labels.join('、'));
   }
-  if (cache.some(c => c !== match && !c.verified)) notes.push('另有快取待查');
+  if (cache.some(c => c !== match && !c.verified && !c.missing)) notes.push('另有快取待查');
   if (record.legacyVoices?.[index]?.length) notes.push('舊錄音按鈕僅標示 MP3 檔名');
   notes.push('原選音色未知');
-  return { review: Boolean(match && !match.verified), label: notes.join(' · ') };
+  return { review, unique, label: notes.join(' · ') };
 }
 
 function matchesRecording(saved, role, option) {
@@ -186,12 +206,30 @@ function createNarration(getRecord, show) {
     controls();
   }
 
-  function snapshot(index, legacyVoice) {
+  function observeLegacy(record, request, outcome) {
+    const spec = legacySpec(request);
+    const owners = Speakers.legacyCandidates(record, spec);
+    const verified = outcome === 'verified' && owners.length === 1 && owners[0] === request.lineIndex;
+    if (!legacyObservations.has(record)) legacyObservations.set(record, new Map());
+    legacyObservations.get(record).set(Speakers.legacyCacheInput(spec),
+      { ...spec, verified, missing: outcome === 'missing' });
+    for (const i of owners) {
+      const button = list.children[i]?.querySelector('.gender-btn');
+      repaint.get(button)?.();
+    }
+    return verified;
+  }
+
+  function snapshot(index, legacyVoice, generate) {
     const record = getRecord();
     const item = list.children[index];
     const request = lineRequest(record, index, legacyVoice);
-    if (!request.speakerId && !legacyVoice && legacyTarget(record, index, request).review) {
-      throw new Error('本句快取無法唯一核對，請先確認原錄音。');
+    if (!request.speakerId && !legacyVoice) {
+      const target = legacyTarget(record, index, request);
+      if (target.review || (generate && !target.unique)) {
+        if (target.unique === false) observeLegacy(record, request, 'ambiguous');
+        throw new Error('本句快取無法唯一核對，請先確認原錄音。');
+      }
     }
     const token = version;
     function current() {
@@ -215,8 +253,8 @@ function createNarration(getRecord, show) {
     const op = operation = new AbortController();
     controls();
     try {
-      const tasks = index == null ? getRecord().lesson.dialogue.map((_, i) => snapshot(i))
-        : [snapshot(index, legacyVoice)];
+      const tasks = index == null ? getRecord().lesson.dialogue.map((_, i) => snapshot(i, undefined, generate))
+        : [snapshot(index, legacyVoice, generate)];
       if (generate) {
         const summary = tasks.map(({ request: r }) => {
           const role = r.expectedSpeakers?.find(s => s.speakerId === r.speakerId);
@@ -252,15 +290,24 @@ function createNarration(getRecord, show) {
               record.unavailableRecordings = record.unavailableRecordings.filter(i => i !== request.lineIndex);
             }
             info.textContent = recordingLabel(role, recording.provider);
-          } else {
-            info.textContent = (request.legacy ? 'MP3 舊檔名 · ' : 'v2 快取參數 · ') +
-              voiceName(request.voice) + ' · 原選音色未知';
+          } else if (request.legacy) {
+            const primary = lineRequest(record, request.lineIndex);
+            const review = legacyTarget(record, request.lineIndex, primary).review;
+            info.textContent = 'MP3 舊檔名 · ' + voiceName(request.voice) + ' · 原選音色未知' +
+              (review ? ' · v2 快取待查' : '');
+          } else if (!observeLegacy(record, request, 'verified')) {
+            throw new Error('本句快取無法唯一核對，請先確認原錄音。');
           }
           if (!generate) {
             show('info', label + (request.legacy ? ' 播放舊錄音' : ' 播放已存錄音'));
             await playBlob(blob, op.signal);
           }
         } catch (err) {
+          if (!op.signal.aborted && !request.speakerId && !request.legacy &&
+              ['ambiguous', 'corrupt', 'missing'].includes(err.code)) {
+            current();
+            observeLegacy(record, request, err.code);
+          }
           if (!op.signal.aborted && request.speakerId && err.code === 'corrupt' && record.recordings?.[request.lineIndex]) {
             const unavailable = record.unavailableRecordings ??= [];
             if (!unavailable.includes(request.lineIndex)) unavailable.push(request.lineIndex);

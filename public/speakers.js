@@ -55,6 +55,22 @@ const Speakers = (() => {
       record.lesson?.dialogue?.some(line => line && Object.hasOwn(line, 'speakerId'));
   }
 
-  return { defaults, fields, normalize, forLine, checkDialogue, isMapped };
+  // Keep the exact v2 SHA-256 input shared by the browser and the cache reader.
+  // Callers supply the resolved target. A legacy line has no fixed voice, so test
+  // this target against every line in this lesson, including locally switched ones.
+  function legacyCacheInput({ provider, model, voice, language, gender, text }) {
+    return 'v2-pcm24-1' + JSON.stringify({ provider, model, voice, language, gender, text: text.trim() });
+  }
+
+  function legacyCandidates(record, spec) {
+    const input = legacyCacheInput(spec);
+    const matches = [];
+    for (const [i, line] of record.lesson.dialogue.entries()) {
+      if (typeof line?.ja === 'string' && legacyCacheInput({ ...spec, text: line.ja }) === input) matches.push(i);
+    }
+    return matches;
+  }
+
+  return { defaults, fields, normalize, forLine, checkDialogue, isMapped, legacyCacheInput, legacyCandidates };
 })();
 if (typeof module !== 'undefined') module.exports = Speakers;
